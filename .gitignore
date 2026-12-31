@@ -30,3 +30,6 @@ nohup.out
 *.log
 data/db
 .DS_Store
+
+### Local secrets, see README ###
+/config/

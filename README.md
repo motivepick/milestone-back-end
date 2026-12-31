@@ -42,6 +42,9 @@ work, try removing the quotes and adding a space after `-D`.
 
 Or, if you are using IntelliJ IDEA, make sure that "Active profiles" is set to `local` and run from the IDE.
 
+Secrets for local runs (e.g. `github.clientSecret` of your own GitHub OAuth app) go to `config/application-local.yml` in
+the project root. Spring Boot loads it on top of `src/main/resources/application-local.yml`, and Git ignores it.
+
 ## How To Run Locally With A Non-Default Database
 
 Add the next parameters to your Spring Boot configuration:
