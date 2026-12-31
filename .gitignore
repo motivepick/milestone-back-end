@@ -33,3 +33,4 @@ data/db
 
 ### Local secrets, see README ###
 /config/
+__pycache__/

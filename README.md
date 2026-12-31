@@ -101,6 +101,9 @@ on [this guide](https://learn.microsoft.com/en-us/azure/app-service/quickstart-j
 
 Make sure that `subscriptionId` in `pom.xml` is your active Azure subscription.
 
+The App Service (`milestone-back-end`) is in the same region as the database (North Europe), otherwise every SQL
+statement adds a round trip between regions.
+
 Make sure that in Azure Portal "Settings" -> "Environment variables" -> "App settings" has the next entries properly
 configured:
 
@@ -139,6 +142,10 @@ docker image push yaskovdev/motive-back-end
 For Local, go to http://localhost:8080/actuator/health.
 
 For Prod, go to https://api.milestone.yaskovdev.com/actuator/health.
+
+## How To Measure Performance
+
+See [perf/README.md](perf/README.md).
 
 ## How To Open Swagger Locally
 
