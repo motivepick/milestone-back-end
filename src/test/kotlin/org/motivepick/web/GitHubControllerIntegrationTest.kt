@@ -103,7 +103,7 @@ class GitHubControllerIntegrationTest {
     }
 
     @Test
-    fun `should migrate tasks when temporary user that has no permanent account creates new permanent account`() {
+    fun `should migrate tasks when temporary user without permanent account creates new permanent account`() {
         configureHttpClient(NEW_USER_ACCOUNT_ID)
 
         val temporaryUserToken = Path("token.$TEMPORARY_USER_ACCOUNT_ID.txt").readTextFromResource()
@@ -129,7 +129,7 @@ class GitHubControllerIntegrationTest {
     }
 
     @Test
-    fun `should migrate tasks when temporary user that has permanent account logs in with permanent account`() {
+    fun `should migrate tasks when temporary user with permanent account logs in with permanent account`() {
         configureHttpClient(EXISTING_USER_ACCOUNT_ID)
 
         val temporaryUserToken = Path("token.$TEMPORARY_USER_ACCOUNT_ID.txt").readTextFromResource()
