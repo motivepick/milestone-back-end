@@ -1,6 +1,5 @@
 package org.motivepick.config
 
-import jakarta.servlet.http.HttpServletRequest
 import org.motivepick.security.JwtTokenAuthenticationProcessingFilter
 import org.motivepick.security.JwtTokenService
 import org.motivepick.service.UserService
@@ -12,7 +11,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy.STATELESS
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
@@ -29,7 +28,8 @@ internal class SecurityConfig {
             "/oauth2/authorization/vk",
             "/oauth2/authorization/vk/callback",
             "/temporary/login",
-            "/error**",
+            "/error",
+            "/error/**",
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/favicon.ico"
@@ -80,12 +80,8 @@ internal class SecurityConfig {
         .build()
 
     private fun jwtTokenAuthenticationProcessingFilter(): JwtTokenAuthenticationProcessingFilter {
-        val requestMatcher = object : RequestMatcher {
-            val matchers: OrRequestMatcher = OrRequestMatcher(ANONYMOUS_URIS.map { AntPathRequestMatcher(it) })
-            val processingMatcher: RequestMatcher = AntPathRequestMatcher("/**")
-
-            override fun matches(request: HttpServletRequest): Boolean = !matchers.matches(request) && processingMatcher.matches(request)
-        }
+        val anonymousMatcher = OrRequestMatcher(ANONYMOUS_URIS.map { PathPatternRequestMatcher.withDefaults().matcher(it) })
+        val requestMatcher = RequestMatcher { !anonymousMatcher.matches(it) }
         return JwtTokenAuthenticationProcessingFilter(requestMatcher, jwtTokenService)
     }
 }

@@ -13,7 +13,7 @@ internal object ListExtensions {
     internal fun <T> List<T>.add(index: Int, element: T): List<T> =
         this.take(index) + element + this.drop(index)
 
-    internal fun <T> List<T>.withPageable(pageable: Pageable): Page<T> {
+    internal fun <T : Any> List<T>.withPageable(pageable: Pageable): Page<T> {
         val start = pageable.offset.toInt()
         val end = min(start + pageable.pageSize, this.size)
         return PageImpl(this.subList(start, end), pageable, this.size.toLong())

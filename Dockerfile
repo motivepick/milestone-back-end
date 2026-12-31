@@ -1,11 +1,11 @@
-FROM maven:latest AS build
+FROM maven:3-eclipse-temurin-21 AS build
 WORKDIR /usr/src/motive-back-end
 COPY pom.xml .
-RUN mvn -B -f pom.xml -s /usr/share/maven/ref/settings-docker.xml dependency:resolve
-COPY . .
-RUN mvn -B -s /usr/share/maven/ref/settings-docker.xml package -D skipTests
+RUN mvn -B dependency:go-offline
+COPY src src
+RUN mvn -B package -DskipTests && cp target/motive-back-end-*.jar app.jar
 
-FROM openjdk:11
+FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /usr/src/motive-back-end/target/motive-back-end-0.0.1-SNAPSHOT.jar .
-ENTRYPOINT ["java", "-jar", "/app/motive-back-end-0.0.2-SNAPSHOT.jar"]
+COPY --from=build /usr/src/motive-back-end/app.jar .
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

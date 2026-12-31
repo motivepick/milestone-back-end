@@ -21,9 +21,9 @@ internal class CustomLogoutHandler(private val tokenService: JwtTokenService, pr
 
     private val logger: Logger = LoggerFactory.getLogger(CustomLogoutHandler::class.java)
 
-    override fun logout(request: HttpServletRequest?, response: HttpServletResponse?, authentication: Authentication?) {
+    override fun logout(request: HttpServletRequest, response: HttpServletResponse, authentication: Authentication?) {
         try {
-            val token = tokenService.lookupToken(request!!)
+            val token = tokenService.lookupToken(request)
             if (token.isBlank()) {
                 logger.warn("Cannot delete temporary user since cannot find the JWT token, the user will not be deleted")
             } else {
@@ -32,7 +32,7 @@ internal class CustomLogoutHandler(private val tokenService: JwtTokenService, pr
                 userService.deleteTemporaryUserWithTasks(accountId)
             }
         } finally {
-            response!!.addCookie(cookieFactory.cookie(JWT_TOKEN_COOKIE, 0))
+            response.addCookie(cookieFactory.cookie(JWT_TOKEN_COOKIE, 0))
         }
     }
 }
