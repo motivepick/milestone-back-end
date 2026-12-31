@@ -104,8 +104,9 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun findScheduleForCurrentUser(): List<ScheduledTaskView> {
-        val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-        val openTaskIds = HashSet(taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), INBOX)?.orderedIds ?: emptyList())
+        val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), setOf(SCHEDULE, INBOX)).associateBy { it.type }
+        val schedule = lists[SCHEDULE]!!
+        val openTaskIds = HashSet(lists[INBOX]?.orderedIds ?: emptyList())
         val scheduleTaskIds = schedule.orderedIds.filter { openTaskIds.contains(it) }
         val taskToId = taskRepository
             .findAllByIdInAndVisibleTrue(scheduleTaskIds)
@@ -118,15 +119,15 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun createTask(request: CreateTaskRequest): TaskView {
-        val user = userRepository.findByAccountId(currentUser.getAccountId())!!
-        val task = taskRepository.save(taskFromRequest(user, request))
-        val taskList = taskListRepository.findByUserAccountIdAndType(user.accountId, INBOX)!!
-        taskList.prependTask(task)
-        taskListRepository.save(taskList)
+        val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), setOf(INBOX, SCHEDULE)).associateBy { it.type }
+        val inbox = lists[INBOX] ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
+        val task = taskFromRequest(inbox.user, request)
+        task.taskList = inbox
+        taskRepository.save(task)
+        inbox.orderedIds = listOf(task.id) + inbox.orderedIds
         if (task.dueDate != null) {
-            val schedule = taskListRepository.findByUserAccountIdAndType(user.accountId, SCHEDULE)!!
+            val schedule = lists[SCHEDULE]!!
             schedule.orderedIds = listOf(task.id) + schedule.orderedIds
-            taskListRepository.save(schedule)
         }
         logger.info("Created a task with ID {}", task.id)
         return task.view()

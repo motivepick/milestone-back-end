@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- Almost every request looks up a task list by its user and type -->
+    <changeSet id="202612312300" author="Sergey Yaskov">
+        <createIndex indexName="IDX__TASK_LIST__USER_ID__TASK_LIST_TYPE" tableName="TASK_LIST">
+            <column name="USER_ID"/>
+            <column name="TASK_LIST_TYPE"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

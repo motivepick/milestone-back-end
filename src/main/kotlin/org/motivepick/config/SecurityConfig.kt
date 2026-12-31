@@ -57,6 +57,8 @@ internal class SecurityConfig {
                 configuration.allowedOriginPatterns = listOf(config.corsAllowedOriginPattern)
                 configuration.allowedMethods = listOf("GET", "POST", "PUT", "DELETE")
                 configuration.allowedHeaders = listOf("Content-Type")
+                // Without it the browser sends a preflight request before almost every request of the Web app
+                configuration.maxAge = 86400
                 configuration
             }
         }

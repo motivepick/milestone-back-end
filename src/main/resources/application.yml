@@ -13,6 +13,9 @@ management.endpoints.web.exposure.include: info,health,httptrace
 
 spring.jpa.show-sql: false
 spring.jpa.properties.hibernate.format_sql: false
+# Each statement is a round trip to the database, so the updates of one transaction go to it in one batch
+spring.jpa.properties.hibernate.jdbc.batch_size: 50
+spring.jpa.properties.hibernate.order_updates: true
 
 spring.liquibase.change-log: classpath:/db/changelog/db.changelog-master.xml
 

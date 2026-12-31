@@ -13,5 +13,6 @@
     <include file="db/changelog/008.indexes_and_constraints.xml"/>
     <include file="db/changelog/009.increase_description_column_length.xml"/>
     <include file="db/changelog/010.login_state.xml"/>
+    <include file="db/changelog/011.task_list_user_type_index.xml"/>
 
 </databaseChangeLog>

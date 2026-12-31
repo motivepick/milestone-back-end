@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.client.RestTemplate
 import org.springframework.web.util.UriComponentsBuilder
+import org.springframework.transaction.support.TransactionTemplate
 import java.net.URI
 import java.util.*
 import kotlin.io.path.Path
@@ -74,6 +75,9 @@ class GitHubControllerIntegrationTest {
     @Autowired
     private lateinit var taskListRepository: TaskListRepository
 
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
     @Test
     fun `should create initial tasks when user creates new permanent account`() {
         configureHttpClient(NEW_USER_ACCOUNT_ID)
@@ -97,9 +101,11 @@ class GitHubControllerIntegrationTest {
             "Find a hotel in Sofia",
             "Write a review for the Estonian teacher"
         )
-        val tasks = taskRepository.findAllByUserAccountId(NEW_USER_ACCOUNT_ID.toString())
-        assertThat(tasks.map { it.name }, containsInAnyOrder(*expectedInitialTasks))
-        tasks.forEach { task -> assertThat(task.user.accountId, equalTo(NEW_USER_ACCOUNT_ID.toString())) }
+        transactionTemplate.executeWithoutResult {
+            val tasks = taskRepository.findAllByUserAccountId(NEW_USER_ACCOUNT_ID.toString())
+            assertThat(tasks.map { it.name }, containsInAnyOrder(*expectedInitialTasks))
+            tasks.forEach { task -> assertThat(task.user.accountId, equalTo(NEW_USER_ACCOUNT_ID.toString())) }
+        }
     }
 
     @Test
@@ -119,9 +125,11 @@ class GitHubControllerIntegrationTest {
         assertThat(userRepository.findByAccountId(TEMPORARY_USER_ACCOUNT_ID), nullValue())
         assertThat(userRepository.findByAccountId(NEW_USER_ACCOUNT_ID.toString()), notNullValue())
 
-        val tasks = taskRepository.findAllByUserAccountId(NEW_USER_ACCOUNT_ID.toString())
-        assertThat(tasks.map { it.id }, containsInAnyOrder(1005L, 1006L))
-        tasks.forEach { task -> assertThat(task.user.accountId, equalTo(NEW_USER_ACCOUNT_ID.toString())) }
+        transactionTemplate.executeWithoutResult {
+            val tasks = taskRepository.findAllByUserAccountId(NEW_USER_ACCOUNT_ID.toString())
+            assertThat(tasks.map { it.id }, containsInAnyOrder(1005L, 1006L))
+            tasks.forEach { task -> assertThat(task.user.accountId, equalTo(NEW_USER_ACCOUNT_ID.toString())) }
+        }
 
         assertThat(taskListRepository.findByUserAccountIdAndType(NEW_USER_ACCOUNT_ID.toString(), TaskListType.INBOX)?.orderedIds, contains(1005L))
         assertThat(taskListRepository.findByUserAccountIdAndType(NEW_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED)?.orderedIds, contains(1006L))
@@ -145,9 +153,11 @@ class GitHubControllerIntegrationTest {
         assertThat(userRepository.findByAccountId(TEMPORARY_USER_ACCOUNT_ID), nullValue())
         assertThat(userRepository.findByAccountId(EXISTING_USER_ACCOUNT_ID.toString()), notNullValue())
 
-        val tasks = taskRepository.findAllByUserAccountId(EXISTING_USER_ACCOUNT_ID.toString())
-        assertThat(tasks.map { it.id }, containsInAnyOrder(1002L, 1003L, 1005L, 1006L))
-        tasks.forEach { task -> assertThat(task.user.accountId, equalTo(EXISTING_USER_ACCOUNT_ID.toString())) }
+        transactionTemplate.executeWithoutResult {
+            val tasks = taskRepository.findAllByUserAccountId(EXISTING_USER_ACCOUNT_ID.toString())
+            assertThat(tasks.map { it.id }, containsInAnyOrder(1002L, 1003L, 1005L, 1006L))
+            tasks.forEach { task -> assertThat(task.user.accountId, equalTo(EXISTING_USER_ACCOUNT_ID.toString())) }
+        }
 
         assertThat(taskListRepository.findByUserAccountIdAndType(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.INBOX)?.orderedIds, contains(1005L, 1002L))
         assertThat(taskListRepository.findByUserAccountIdAndType(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED)?.orderedIds, contains(1006L, 1003L))

@@ -1,5 +1,6 @@
 package org.motivepick.service
 
+import org.motivepick.domain.entity.TaskEntity
 import org.motivepick.domain.entity.TaskListEntity
 import org.motivepick.domain.entity.TaskListType
 import org.motivepick.domain.entity.TaskListType.*
@@ -22,6 +23,7 @@ import java.time.LocalDateTime
 import java.util.*
 import java.util.Optional.empty
 import java.util.concurrent.CountDownLatch
+import kotlin.jvm.optionals.getOrNull
 
 @Service
 internal class TaskListServiceImpl(
@@ -42,73 +44,56 @@ internal class TaskListServiceImpl(
 
     @Transactional
     override fun moveTask(sourceListId: TaskListType, taskId: Long, destinationListId: TaskListType, destinationIndex: Int, requestId: Long, latch: CountDownLatch): TaskView {
-        val accountId = currentUser.getAccountId()
-        val task = taskRepository.findByIdOrNull(taskId)!!
-        if (sourceListId == destinationListId) {
-            val list = taskListRepository.findByUserAccountIdAndType(accountId, sourceListId)!!
-            if (requestId > 0) {
-                latch.await()
-            }
-            val orderAfterDrag = list.orderedIds.filterIndexed { _, value -> value != taskId }
-            val orderAfterDrop = orderAfterDrag.add(destinationIndex, taskId)
-            list.orderedIds = orderAfterDrop
-            taskListRepository.save(list)
-        } else {
-            val sourceList = taskListRepository.findByUserAccountIdAndType(accountId, sourceListId)!!
-            if (requestId > 0) {
-                latch.await()
-            }
-            val destinationList = taskListRepository.findByUserAccountIdAndType(accountId, destinationListId)!!
-            val sourceOrderAfterDrag = sourceList.orderedIds.filterIndexed { _, value -> value != taskId }
-            val destinationOrderAfterDrop = destinationList.orderedIds.add(destinationIndex, taskId)
-            sourceList.orderedIds = sourceOrderAfterDrag
-            destinationList.orderedIds = destinationOrderAfterDrop
-            taskListRepository.saveAll(listOf(sourceList, destinationList))
-            task.taskList = destinationList
-            taskRepository.save(task)
-        }
+        val task = taskRepository.findByIdOrNull(taskId) ?: throw ResourceNotFoundException("Task with ID $taskId not found")
+        val lists = findTaskLists(sourceListId, destinationListId)
+        moveTask(task, lists[sourceListId]!!, lists[destinationListId]!!, destinationIndex, requestId, latch)
         return task.view()
     }
 
     @Transactional
     override fun closeTask(taskId: Long, requestId: Long, latch: CountDownLatch): Optional<TaskView> {
-        val optional = taskRepository.findByIdAndVisibleTrue(taskId)
-        return if (optional.isPresent) {
-            val task = optional.get()
-            val sourceListType = task.taskList!!.type
-            moveTask(sourceListType, task.id, CLOSED, 0, requestId, latch)
-            task.closed = true
-            task.closingDate = LocalDateTime.now()
-            val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-            if (schedule.orderedIds.contains(task.id)) {
-                schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
-                taskListRepository.save(schedule)
-            }
-            logger.info("Closed task with ID {}", task.id)
-            Optional.of(taskRepository.save(task).view())
-        } else {
-            empty()
+        val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
+        val lists = findTaskLists(CLOSED, SCHEDULE)
+        moveTask(task, task.taskList!!, lists[CLOSED]!!, 0, requestId, latch)
+        task.closed = true
+        task.closingDate = LocalDateTime.now()
+        val schedule = lists[SCHEDULE]!!
+        if (schedule.orderedIds.contains(task.id)) {
+            schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
         }
+        logger.info("Closed task with ID {}", task.id)
+        return Optional.of(task.view())
     }
 
     @Transactional
     override fun reopenTask(taskId: Long, requestId: Long, latch: CountDownLatch): Optional<TaskView> {
-        val optional = taskRepository.findByIdAndVisibleTrue(taskId)
-        return if (optional.isPresent) {
-            val task = optional.get()
-            val sourceListType = task.taskList!!.type
-            moveTask(sourceListType, task.id, INBOX, 0, requestId, latch)
-            task.closed = false
-            task.created = LocalDateTime.now()
-            val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-            if (task.dueDate != null) {
-                schedule.orderedIds = listOf(task.id) + schedule.orderedIds
-                taskListRepository.save(schedule)
-            }
-            logger.info("Reopened task with ID {}", task.id)
-            Optional.of(taskRepository.save(task).view())
+        val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
+        val lists = findTaskLists(INBOX, SCHEDULE)
+        moveTask(task, task.taskList!!, lists[INBOX]!!, 0, requestId, latch)
+        task.closed = false
+        task.created = LocalDateTime.now()
+        if (task.dueDate != null) {
+            val schedule = lists[SCHEDULE]!!
+            schedule.orderedIds = listOf(task.id) + schedule.orderedIds
+        }
+        logger.info("Reopened task with ID {}", task.id)
+        return Optional.of(task.view())
+    }
+
+    // Changes of the managed entities are flushed on commit, so the method does not call save() explicitly
+    private fun moveTask(task: TaskEntity, sourceList: TaskListEntity, destinationList: TaskListEntity, destinationIndex: Int, requestId: Long, latch: CountDownLatch) {
+        if (requestId > 0) {
+            latch.await()
+        }
+        if (sourceList.id == destinationList.id) {
+            sourceList.orderedIds = sourceList.orderedIds.filter { it != task.id }.add(destinationIndex, task.id)
         } else {
-            empty()
+            sourceList.orderedIds = sourceList.orderedIds.filter { it != task.id }
+            destinationList.orderedIds = destinationList.orderedIds.add(destinationIndex, task.id)
+            task.taskList = destinationList
         }
     }
+
+    private fun findTaskLists(vararg types: TaskListType): Map<TaskListType, TaskListEntity> =
+        taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), types.toSet()).associateBy { it.type }
 }
