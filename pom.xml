@@ -207,9 +207,9 @@
                     <schemaVersion>v2</schemaVersion>
                     <subscriptionId>cb4b7f6f-9e0d-476e-be06-3e896c50b25a</subscriptionId>
                     <resourceGroup>motive-back-end-rg</resourceGroup>
-                    <appName>motive-back-end</appName>
+                    <appName>milestone-back-end</appName>
                     <pricingTier>B1</pricingTier>
-                    <region>westeurope</region>
+                    <region>northeurope</region>
                     <runtime>
                         <os>Linux</os>
                         <javaVersion>Java 21</javaVersion>
