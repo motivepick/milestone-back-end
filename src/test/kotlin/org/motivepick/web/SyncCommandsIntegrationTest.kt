@@ -19,13 +19,18 @@ import org.motivepick.domain.view.UpdateTaskRequest
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestExecutionListeners
 import org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset.UTC
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.SECONDS
 
 // Not transactional: each request is a transaction of its own, like in production
 @ActiveProfiles("test")
@@ -48,6 +53,9 @@ class SyncCommandsIntegrationTest {
 
     @Autowired
     private lateinit var jdbc: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     private val now = OffsetDateTime.now(UTC)
 
@@ -172,5 +180,98 @@ class SyncCommandsIntegrationTest {
     @Test
     fun `should reject a new task without a name`() {
         assertThat(send(command(UUID.randomUUID(), mapOf("description" to "No name"))), equalTo(listOf(REJECTED)))
+    }
+
+    @Test
+    fun `should create a task once when two requests bring the same command at the same time`() {
+        val uuid = UUID.randomUUID()
+        val create = command(uuid, mapOf("name" to "Sent twice"))
+        val securityContext = SecurityContextHolder.getContext()
+        val locked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        // Holds the user, so both requests wait for it and then go one after another as fast as they can
+        val holding = CompletableFuture.runAsync {
+            transactionTemplate.executeWithoutResult {
+                jdbc.queryForList("SELECT ID FROM USER_ACCOUNT WHERE ACCOUNT_ID = '1234567890' FOR UPDATE")
+                locked.countDown()
+                release.await()
+            }
+        }
+        locked.await()
+        val requests = (1..2).map {
+            CompletableFuture.supplyAsync {
+                SecurityContextHolder.setContext(securityContext)
+                send(create)
+            }
+        }
+        Thread.sleep(300) // Lets both requests reach the lock
+        release.countDown()
+        holding.get(10, SECONDS)
+
+        assertThat(requests.map { it.get(10, SECONDS) }, equalTo(listOf(listOf(APPLIED), listOf(APPLIED))))
+        assertThat(sync().tasks.filter { it.uuid == uuid }.map { it.name }, equalTo(listOf("Sent twice")))
+    }
+
+    @Test
+    fun `should keep a task deleted on one device though another one renamed it later`() {
+        val uuid = task(1002).uuid
+
+        val results = send(
+            command(uuid, mapOf("deleted" to true), changedAt = now.minusMinutes(2)),
+            command(uuid, mapOf("name" to "Renamed offline"), changedAt = now.minusMinutes(1))
+        )
+
+        assertThat(results, equalTo(listOf(APPLIED, APPLIED)))
+        assertThat(sync().tasks.map { it.id }, not(hasItem(1002L)))
+    }
+
+    @Test
+    fun `should keep a task deleted though the rename made before the deletion comes after it`() {
+        val uuid = task(1002).uuid
+
+        val results = send(
+            command(uuid, mapOf("deleted" to true), changedAt = now.minusMinutes(1)),
+            command(uuid, mapOf("name" to "Renamed offline"), changedAt = now.minusMinutes(2))
+        )
+
+        assertThat(results, equalTo(listOf(APPLIED, APPLIED)))
+        assertThat(sync().tasks.map { it.id }, not(hasItem(1002L)))
+    }
+
+    @Test
+    fun `should keep the later move when two devices move a task to different lists`() {
+        val uuid = task(1002).uuid
+
+        val results = send(
+            command(uuid, mapOf("list" to "LATER"), changedAt = now.minusMinutes(1)),
+            command(uuid, mapOf("list" to "CLOSED"), changedAt = now.minusMinutes(2))
+        )
+
+        assertThat(results, equalTo(listOf(APPLIED, OVERWRITTEN)))
+        val sync = sync()
+        assertThat(sync.ids(LATER), equalTo(listOf(1002L)))
+        assertThat(sync.ids(CLOSED), equalTo(listOf(1003L)))
+        assertThat(lostValues(1002, "LIST"), equalTo(listOf("CLOSED")))
+    }
+
+    @Test
+    fun `should not let a device with a clock ahead win over the changes made after it`() {
+        val uuid = task(1002).uuid
+
+        assertThat(send(command(uuid, mapOf("name" to "Clock ahead"), changedAt = now.plusDays(1))), equalTo(listOf(APPLIED)))
+        val after = OffsetDateTime.now(UTC)
+        assertThat(send(command(uuid, mapOf("name" to "Made after"), changedAt = after)), equalTo(listOf(APPLIED)))
+
+        assertThat(task(1002).name, equalTo("Made after"))
+    }
+
+    @Test
+    fun `should keep the later offline change when the devices come back online one by one`() {
+        val uuid = task(1002).uuid
+
+        assertThat(send(command(uuid, mapOf("name" to "Made first, sent first"), changedAt = now.minusHours(2))), equalTo(listOf(APPLIED)))
+        assertThat(send(command(uuid, mapOf("name" to "Made later, sent later"), changedAt = now.minusHours(1))), equalTo(listOf(APPLIED)))
+
+        assertThat(task(1002).name, equalTo("Made later, sent later"))
     }
 }

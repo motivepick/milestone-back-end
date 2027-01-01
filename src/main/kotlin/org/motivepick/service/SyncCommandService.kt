@@ -71,9 +71,9 @@ class SyncCommandService(
         val status = parse(command)?.let { changes ->
             val now = LocalDateTime.now(UTC)
             val changedAt = command.changedAt.atZoneSameInstant(UTC).toLocalDateTime().let { if (it.isAfter(now)) now else it }
-            ChangeContext.with(ChangeContext(changedAt, command.commandId)) { applyChanges(command, changes, changedAt, userId) }
+            // Flushed inside, so the history keeps the time and the command of the change
+            ChangeContext.with(ChangeContext(changedAt, command.commandId)) { applyChanges(command, changes, changedAt, userId).also { entityManager.flush() } }
         } ?: REJECTED
-        entityManager.flush()
         jdbc.update("INSERT INTO SYNC_COMMAND (COMMAND_ID, USER_ID, STATUS, CREATED) VALUES (?, ?, ?, ?)", command.commandId, userId, status.name, LocalDateTime.now(UTC))
         if (status == REJECTED) logger.info("Rejected sync command {}", command.commandId)
         return status
