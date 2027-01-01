@@ -13,6 +13,7 @@ import org.motivepick.extensions.PathExtensions.readTextFromResource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestExecutionListeners
 import org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS
@@ -83,6 +84,28 @@ class TaskListControllerIntegrationTest {
             .perform(get("/task-lists/CLOSED").param("offset", "0").param("limit", "1").cookie(Cookie("Authorization", token)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].closingDate").value("2026-12-31T21:30:00Z"))
+    }
+
+    @Test
+    fun `should move a task to the later list that the user does not have yet`() {
+        val token = Path("token.aae47dd3-32f1-415d-8bd8-4dc1086a6d10.txt").readTextFromResource()
+        mockMvc
+            .perform(get("/task-lists/LATER").param("offset", "0").param("limit", "10").cookie(Cookie("Authorization", token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.page.totalElements").value(0))
+        mockMvc
+            .perform(
+                post("/orders").cookie(Cookie("Authorization", token)).contentType(APPLICATION_JSON)
+                    .content("{\"sourceListId\":\"INBOX\",\"taskId\":1004,\"destinationListId\":\"LATER\",\"destinationIndex\":0}")
+            )
+            .andExpect(status().isOk())
+        mockMvc
+            .perform(get("/task-lists/LATER").param("offset", "0").param("limit", "10").cookie(Cookie("Authorization", token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].id").value(1004))
+        mockMvc
+            .perform(get("/task-lists/INBOX").param("offset", "0").param("limit", "10").cookie(Cookie("Authorization", token)))
+            .andExpect(jsonPath("$.page.totalElements").value(0))
     }
 
     @Test

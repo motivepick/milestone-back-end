@@ -95,7 +95,9 @@ internal class TaskServiceImpl(
     override fun findForCurrentUser(listId: String, offset: Long, limit: Int): Page<TaskView> {
         val pageable = OffsetBasedPageable(offset, limit)
         val accountId = currentUser.getAccountId()
-        val taskList = findTaskList(accountId, listId) ?: throw ResourceNotFoundException("Task list with ID or type $listId not found for user $accountId")
+        val taskList = findTaskList(accountId, listId)
+            ?: if (listId == LATER.name) return PageImpl(emptyList(), pageable, 0)
+            else throw ResourceNotFoundException("Task list with ID or type $listId not found for user $accountId")
         val taskIdsPage = taskList.orderedIds.withPageable(pageable)
         val tasks = taskRepository.findAllByIdInAndVisibleTrue(taskIdsPage.content).map { it.view() }
         val taskToId: Map<Long?, TaskView> = tasks.associateBy { it.id }

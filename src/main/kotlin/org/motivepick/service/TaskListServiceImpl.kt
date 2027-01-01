@@ -95,6 +95,14 @@ internal class TaskListServiceImpl(
         }
     }
 
-    private fun findTaskLists(vararg types: TaskListType): Map<TaskListType, TaskListEntity> =
-        taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), types.toSet()).associateBy { it.type }
+    private fun findTaskLists(vararg types: TaskListType): Map<TaskListType, TaskListEntity> {
+        val accountId = currentUser.getAccountId()
+        val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(accountId, types.toSet()).associateBy { it.type }
+        if (LATER !in types || LATER in lists) {
+            return lists
+        }
+        // The users created before the list appeared get it on the first move to it
+        val user = userRepository.findByAccountId(accountId) ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
+        return lists + (LATER to taskListRepository.save(TaskListEntity(user, LATER, emptyList())))
+    }
 }
