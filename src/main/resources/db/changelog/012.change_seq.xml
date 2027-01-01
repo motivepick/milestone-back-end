@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- The number of the last change of the user's tasks, and the number of the change of each task and list, so a
+         client can ask for what changed since the last time (GET /sync?since=) -->
+    <changeSet id="202701012030" author="Sergey Yaskov">
+        <addColumn tableName="USER_ACCOUNT">
+            <column name="CHANGE_SEQ" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TASK">
+            <column name="CHANGED_SEQ" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TASK_LIST">
+            <column name="CHANGED_SEQ" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <createIndex indexName="IDX__TASK__USER_ID__CHANGED_SEQ" tableName="TASK">
+            <column name="USER_ID"/>
+            <column name="CHANGED_SEQ"/>
+        </createIndex>
+        <createIndex indexName="IDX__TASK_LIST__USER_ID__CHANGED_SEQ" tableName="TASK_LIST">
+            <column name="USER_ID"/>
+            <column name="CHANGED_SEQ"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

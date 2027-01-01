@@ -18,4 +18,8 @@ interface TaskListRepository : CrudRepository<TaskListEntity, Long>, PagingAndSo
     fun deleteByUserAccountId(accountId: String)
 
     fun deleteByIdIn(ids: List<Long>)
+
+    fun findAllByUserId(userId: Long): List<TaskListEntity>
+
+    fun findAllByUserIdAndChangedSeqGreaterThan(userId: Long, changedSeq: Long): List<TaskListEntity>
 }

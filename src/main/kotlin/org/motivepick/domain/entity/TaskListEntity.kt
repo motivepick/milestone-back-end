@@ -10,10 +10,11 @@ import org.motivepick.service.Constants.EXCLUSIVE_TASK_LISTS
 import org.springframework.util.Assert
 
 @Entity(name = "TASK_LIST")
+@EntityListeners(ChangeStamper::class)
 class TaskListEntity(
         @ManyToOne(fetch = LAZY)
         @JoinColumn(name = "USER_ID", nullable = false)
-        var user: UserEntity,
+        override var user: UserEntity,
 
         @Column(name = "TASK_LIST_TYPE", nullable = false)
         @Enumerated(STRING)
@@ -21,12 +22,15 @@ class TaskListEntity(
 
         @JdbcTypeCode(SqlTypes.JSON)
         @Column(name = "ORDERED_TASK_IDS", nullable = false)
-        var orderedIds: List<Long>) : AbstractEntity() {
+        var orderedIds: List<Long>) : AbstractEntity(), Synced {
 
     constructor() : this(UserEntity(), TaskListType.INBOX, emptyList())
 
     @OneToMany(mappedBy = "taskList", cascade = [ALL], orphanRemoval = true, fetch = LAZY)
     var tasks: MutableList<TaskEntity> = ArrayList()
+
+    @Column(nullable = false)
+    override var changedSeq: Long = 0
 
     fun prependTask(task: TaskEntity) {
         Assert.notNull(task.id, "Task ID must be present if you want to add the task to the task list")

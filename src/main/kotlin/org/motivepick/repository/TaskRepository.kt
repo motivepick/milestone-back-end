@@ -18,4 +18,8 @@ interface TaskRepository : CrudRepository<TaskEntity, Long>, PagingAndSortingRep
     fun findAllByIdInAndVisibleTrue(ids: List<Long>): List<TaskEntity>
 
     fun deleteByUserAccountId(userId: String)
+
+    fun findAllByUserIdAndVisibleTrue(userId: Long): List<TaskEntity>
+
+    fun findAllByUserIdAndChangedSeqGreaterThan(userId: Long, changedSeq: Long): List<TaskEntity>
 }
