@@ -11,6 +11,8 @@ interface TaskRepository : CrudRepository<TaskEntity, Long>, PagingAndSortingRep
     @EntityGraph(attributePaths = ["taskList"])
     fun findByIdAndVisibleTrue(id: Long): Optional<TaskEntity>
 
+    fun findByUuid(uuid: UUID): TaskEntity?
+
     fun findAllByUserAccountId(userId: String): List<TaskEntity>
 
     fun findAllByUserAccountIdAndClosedFalseAndDueDateNotNullAndVisibleTrueOrderByDueDateAsc(userId: String): List<TaskEntity>

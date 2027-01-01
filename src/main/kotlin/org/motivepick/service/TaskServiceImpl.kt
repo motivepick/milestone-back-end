@@ -215,6 +215,7 @@ internal class TaskServiceImpl(
         val task = TaskEntity(user, request.name.trim())
         task.description = request.description?.trim()
         task.dueDate = request.dueDate
+        request.uuid?.let { task.uuid = it }
         return task
     }
 

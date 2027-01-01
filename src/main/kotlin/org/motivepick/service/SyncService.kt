@@ -44,6 +44,7 @@ class SyncService(
 
     private fun TaskEntity.synced() = SyncedTaskView(
         id,
+        uuid,
         name,
         description ?: "",
         created.atOffset(UTC),

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- The ID a client gives a task, so the task exists before it reaches the back end (POST /sync) -->
+    <changeSet id="202701012200" author="Sergey Yaskov">
+        <addColumn tableName="TASK">
+            <column name="UUID" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="UQ__TASK__UUID"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!-- The commands of POST /sync already applied, so a command sent again is not applied twice -->
+    <changeSet id="202701012201" author="Sergey Yaskov">
+        <createTable tableName="SYNC_COMMAND">
+            <column name="COMMAND_ID" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="PK__SYNC_COMMAND"/>
+            </column>
+            <column name="USER_ID" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="FK__SYNC_COMMAND__USER_ACCOUNT" references="USER_ACCOUNT(ID)" deleteCascade="true"/>
+            </column>
+            <column name="STATUS" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Every change of a field of a task, and the values that lost to a later change of the same field, so nothing the
+         user typed is lost. APPLIED is false for the lost ones. -->
+    <changeSet id="202701012202" author="Sergey Yaskov">
+        <createTable tableName="TASK_HISTORY">
+            <column name="ID" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" primaryKeyName="PK__TASK_HISTORY"/>
+            </column>
+            <column name="TASK_ID" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="FK__TASK_HISTORY__TASK" references="TASK(ID)" deleteCascade="true"/>
+            </column>
+            <column name="FIELD" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OLD_VALUE" type="TEXT"/>
+            <column name="NEW_VALUE" type="TEXT"/>
+            <column name="APPLIED" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="SEQ" type="BIGINT"/>
+            <column name="CHANGED_AT" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="COMMAND_ID" type="UUID"/>
+        </createTable>
+        <createIndex indexName="IDX__TASK_HISTORY__TASK_ID__FIELD" tableName="TASK_HISTORY">
+            <column name="TASK_ID"/>
+            <column name="FIELD"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>
