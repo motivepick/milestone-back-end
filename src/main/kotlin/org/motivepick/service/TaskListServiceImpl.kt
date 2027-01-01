@@ -20,6 +20,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.*
 import java.util.Optional.empty
 import java.util.concurrent.CountDownLatch
@@ -56,7 +57,7 @@ internal class TaskListServiceImpl(
         val lists = findTaskLists(CLOSED, SCHEDULE)
         moveTask(task, task.taskList!!, lists[CLOSED]!!, 0, requestId, latch)
         task.closed = true
-        task.closingDate = LocalDateTime.now()
+        task.closingDate = LocalDateTime.now(ZoneOffset.UTC)
         val schedule = lists[SCHEDULE]!!
         if (schedule.orderedIds.contains(task.id)) {
             schedule.orderedIds = schedule.orderedIds.filter { it != task.id }

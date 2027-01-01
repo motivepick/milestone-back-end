@@ -6,5 +6,5 @@ import java.time.ZoneOffset
 
 internal object TaskEntityExtensions {
 
-    fun TaskEntity.view(): TaskView = TaskView(this.id, this.name, this.description ?: "", this.dueDate?.atOffset(ZoneOffset.UTC), this.closed)
+    fun TaskEntity.view(): TaskView = TaskView(this.id, this.name, this.description ?: "", this.dueDate?.atOffset(ZoneOffset.UTC), this.closed, this.closingDate?.atOffset(ZoneOffset.UTC))
 }

@@ -64,7 +64,7 @@ class TaskListControllerIntegrationTest {
         mockMvc
             .perform(get("/task-lists/1005").param("offset", "0").param("limit", "1").cookie(Cookie("Authorization", token)))
             .andExpect(status().isOk())
-            .andExpect(content().string(equalTo("{\"content\":[{\"id\":1004,\"name\":\"Test task 3\",\"description\":\"\",\"dueDate\":null,\"closed\":false}],\"page\":{\"size\":1,\"number\":0,\"totalElements\":1,\"totalPages\":1}}")))
+            .andExpect(content().string(equalTo("{\"content\":[{\"id\":1004,\"name\":\"Test task 3\",\"description\":\"\",\"dueDate\":null,\"closed\":false,\"closingDate\":null}],\"page\":{\"size\":1,\"number\":0,\"totalElements\":1,\"totalPages\":1}}")))
     }
 
     @Test
@@ -73,7 +73,16 @@ class TaskListControllerIntegrationTest {
         mockMvc
             .perform(get("/task-lists/INBOX").param("offset", "0").param("limit", "1").cookie(Cookie("Authorization", token)))
             .andExpect(status().isOk())
-            .andExpect(content().string(equalTo("{\"content\":[{\"id\":1004,\"name\":\"Test task 3\",\"description\":\"\",\"dueDate\":null,\"closed\":false}],\"page\":{\"size\":1,\"number\":0,\"totalElements\":1,\"totalPages\":1}}")))
+            .andExpect(content().string(equalTo("{\"content\":[{\"id\":1004,\"name\":\"Test task 3\",\"description\":\"\",\"dueDate\":null,\"closed\":false,\"closingDate\":null}],\"page\":{\"size\":1,\"number\":0,\"totalElements\":1,\"totalPages\":1}}")))
+    }
+
+    @Test
+    fun `should read the closing dates of the closed tasks`() {
+        val token = Path("token.265508a4-2c3b-4d03-8eea-c536ad2e6a72.txt").readTextFromResource()
+        mockMvc
+            .perform(get("/task-lists/CLOSED").param("offset", "0").param("limit", "1").cookie(Cookie("Authorization", token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].closingDate").value("2026-12-31T21:30:00Z"))
     }
 
     @Test
