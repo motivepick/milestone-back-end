@@ -113,9 +113,8 @@ internal class TaskServiceImpl(
         val inbox = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), INBOX)
             ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
         val task = taskFromRequest(inbox.user, request)
-        task.taskList = inbox
-        taskRepository.save(task)
         taskOrder.prepend(task, inbox)
+        taskRepository.save(task)
         if (task.dueDate != null) {
             taskOrder.prependToSchedule(task)
         }
@@ -129,10 +128,9 @@ internal class TaskServiceImpl(
         val inbox = createTaskList(tasksOwner, INBOX)
         val closed = createTaskList(tasksOwner, CLOSED)
         createTaskList(tasksOwner, SCHEDULE)
-        tasks[INBOX]!!.forEach { it.taskList = inbox }
-        tasks[CLOSED]!!.forEach { it.taskList = closed }
-        taskOrder.prependAll(taskRepository.saveAll(tasks[INBOX]!!).toList(), inbox)
-        taskOrder.prependAll(taskRepository.saveAll(tasks[CLOSED]!!).toList(), closed)
+        taskOrder.prependAll(tasks[INBOX]!!, inbox)
+        taskOrder.prependAll(tasks[CLOSED]!!, closed)
+        taskRepository.saveAll(tasks[INBOX]!! + tasks[CLOSED]!!)
         taskOrder.prependAllToSchedule(tasks[INBOX]!!.filter { it.dueDate != null }.sortedBy { it.dueDate })
     }
 

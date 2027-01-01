@@ -68,7 +68,7 @@ class TaskOrder(private val taskRepository: TaskRepository) {
         tasks.zip(OrderKeys.between(null, first?.let(sequence::keyOf), tasks.size)).forEach { (task, key) -> sequence.setKey(task, key) }
     }
 
-    // Rare: the keys are missing, e.g. of a task made by the previous version, or equal after two devices moved tasks
+    // Rare: the keys are equal after two devices moved tasks, or a scheduled task has none
     private fun rebalance(sequence: Sequence, vararg except: TaskEntity): List<TaskEntity> {
         val ids = except.map { it.id }.toSet()
         val tasks = sequence.all().filter { it.id !in ids }

@@ -5,8 +5,6 @@ import com.github.springtestdbunit.annotation.DatabaseOperation.DELETE_ALL
 import com.github.springtestdbunit.annotation.DatabaseSetup
 import com.github.springtestdbunit.annotation.DatabaseTearDown
 import com.github.springtestdbunit.annotation.DbUnitConfiguration
-import liquibase.database.DatabaseFactory
-import liquibase.database.jvm.JdbcConnection
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Test
@@ -17,7 +15,6 @@ import org.motivepick.domain.view.CreateTaskRequest
 import org.motivepick.domain.view.MoveTaskRequest
 import org.motivepick.domain.view.RescheduleTaskRequest
 import org.motivepick.domain.view.UpdateTaskRequest
-import org.motivepick.migration.OrderKeysMigration
 import org.motivepick.security.UserNotAuthorizedException
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -27,7 +24,6 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestExecutionListeners
 import org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS
 import java.time.LocalDateTime
-import javax.sql.DataSource
 
 // Not transactional: each request is a transaction of its own, like in production
 @ActiveProfiles("test")
@@ -53,9 +49,6 @@ class TaskOrderIntegrationTest {
 
     @Autowired
     private lateinit var jdbc: JdbcTemplate
-
-    @Autowired
-    private lateinit var dataSource: DataSource
 
     private fun create(name: String, dueDate: LocalDateTime? = null): Long =
         taskController.create(CreateTaskRequest(name).also { it.dueDate = dueDate }).body!!.id
@@ -145,11 +138,10 @@ class TaskOrderIntegrationTest {
     }
 
     @Test
-    fun `should place a task among tasks with equal or missing keys`() {
+    fun `should place a task among tasks with equal keys`() {
         val b = create("B")
         val a = create("A")
         jdbc.update("UPDATE TASK SET ORDER_KEY = 'a5' WHERE ID IN (?, ?)", a, b)
-        jdbc.update("UPDATE TASK SET ORDER_KEY = NULL WHERE ID = 1002")
 
         move(1002, INBOX, INBOX, 1)
 
@@ -166,25 +158,5 @@ class TaskOrderIntegrationTest {
         assertThrows<UserNotAuthorizedException> { scheduleController.reschedule(1005, RescheduleTaskRequest().also { it.taskIds = listOf(1005) }) }
 
         assertThat(jdbc.queryForList("SELECT * FROM TASK ORDER BY ID"), equalTo(before))
-    }
-
-    @Test
-    fun `should give the keys in the order of the lists when migrating`() {
-        val inbox = (1..3).map { create("Task $it") }
-        val scheduled = create("Scheduled", tomorrow)
-        jdbc.update("UPDATE TASK SET ORDER_KEY = NULL, SCHEDULE_ORDER_KEY = NULL")
-        // The last task is missing in the order and goes after it, the first one is in the closed list by mistake too
-        jdbc.update("UPDATE TASK_LIST SET ORDERED_TASK_IDS = ?::jsonb WHERE ID = 1002", "[${inbox[1]}, $scheduled, 1002, ${inbox[0]}]")
-        jdbc.update("UPDATE TASK_LIST SET ORDERED_TASK_IDS = ?::jsonb WHERE ID = 1003", "[${inbox[0]}, 1003]")
-        jdbc.update("UPDATE TASK_LIST SET ORDERED_TASK_IDS = ?::jsonb WHERE ID = 1004", "[1002]")
-
-        dataSource.connection.use {
-            OrderKeysMigration().execute(DatabaseFactory.getInstance().findCorrectDatabaseImplementation(JdbcConnection(it)))
-            if (!it.autoCommit) it.commit()
-        }
-
-        assertThat(ids(INBOX), equalTo(listOf(inbox[1], scheduled, 1002L, inbox[0], inbox[2])))
-        assertThat(ids(CLOSED), equalTo(listOf(1003L)))
-        assertThat(schedule(), equalTo(listOf(1002L, scheduled)))
     }
 }

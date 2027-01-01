@@ -44,7 +44,7 @@ class TaskEntity(
     var taskList: TaskListEntity? = null
 
     // The place in the list, see OrderKeys
-    @Column(name = "ORDER_KEY")
+    @Column(name = "ORDER_KEY", nullable = false)
     var orderKey: String? = null
 
     // The place in the schedule, which has the open tasks with a due date

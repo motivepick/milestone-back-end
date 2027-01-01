@@ -22,7 +22,7 @@ interface TaskRepository : CrudRepository<TaskEntity, Long>, PagingAndSortingRep
 
     // The keys of the tasks made at the same time on two devices may be equal, the ID orders them then
     @Query(
-        "SELECT t FROM TASK t WHERE t.taskList.id = :listId AND t.visible = true ORDER BY t.orderKey ASC NULLS FIRST, t.id ASC",
+        "SELECT t FROM TASK t WHERE t.taskList.id = :listId AND t.visible = true ORDER BY t.orderKey ASC, t.id ASC",
         countQuery = "SELECT COUNT(t) FROM TASK t WHERE t.taskList.id = :listId AND t.visible = true"
     )
     fun findInOrder(listId: Long, pageable: Pageable): Page<TaskEntity>

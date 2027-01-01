@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- The keys order all the tasks now (see 014.order_keys.xml), the old order is not needed -->
+    <changeSet id="202701020100" author="Sergey Yaskov">
+        <addNotNullConstraint tableName="TASK" columnName="ORDER_KEY" columnDataType="VARCHAR(255)"/>
+        <dropColumn tableName="TASK_LIST" columnName="ORDERED_TASK_IDS"/>
+    </changeSet>
+</databaseChangeLog>
