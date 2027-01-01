@@ -11,7 +11,7 @@ internal class DbUnitConfig {
     @Bean
     fun configBean(): DatabaseConfigBean {
         val configBean = DatabaseConfigBean()
-        configBean.datatypeFactory = H2DataTypeFactory()
+        configBean.datatypeFactory = PostgresDataTypeFactory()
         return configBean
     }
 

@@ -1,14 +1,9 @@
-spring.jpa:
-  database: H2
-  database-platform: org.hibernate.dialect.H2Dialect
-  show-sql: true
+spring.jpa.show-sql: true
 
+# The same PostgreSQL as in production, started in Docker by Testcontainers for the tests
 spring.datasource:
-  driver-class-name: org.h2.Driver
-  url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
-  username: sa
-  password: sa
-  platform: h2
+  driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+  url: jdbc:tc:postgresql:16:///motive
 
 spring.liquibase.drop-first: true
 
