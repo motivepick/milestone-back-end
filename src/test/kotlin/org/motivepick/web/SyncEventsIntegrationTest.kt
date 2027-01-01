@@ -7,6 +7,7 @@ import com.github.springtestdbunit.annotation.DatabaseTearDown
 import com.github.springtestdbunit.annotation.DbUnitConfiguration
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.motivepick.security.JwtTokenService
@@ -23,6 +24,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
+import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit.SECONDS
 
@@ -34,6 +36,11 @@ import java.util.concurrent.TimeUnit.SECONDS
 @DatabaseTearDown("/dbunit/tasks.xml", type = DELETE_ALL)
 @DbUnitConfiguration(databaseConnection = ["dbUnitDatabaseConnection"])
 class SyncEventsIntegrationTest {
+
+    companion object {
+        // More than the connections in the pool
+        private const val CLIENTS = 12
+    }
 
     @LocalServerPort
     private var port = 0
@@ -56,6 +63,21 @@ class SyncEventsIntegrationTest {
         assertThat(data.poll(10, SECONDS), equalTo("""{"seq":6}"""))
         assertThat(data.poll(1, SECONDS), nullValue())
         stream.cancel(true)
+    }
+
+    @Test
+    fun `should not keep a database connection for each open client`() {
+        val connected = LinkedBlockingQueue<String>()
+        val streams = (1..CLIENTS).map {
+            http.sendAsync(request("1234567890", "/sync/events").GET().build(), BodyHandlers.ofLines())
+                .thenAccept { response -> response.body().filter { it.startsWith("data:") }.forEach { connected.put(it) } }
+        }
+        repeat(CLIENTS) { assertThat(connected.poll(10, SECONDS), notNullValue()) }
+
+        val response = http.send(request("1234567890", "/tasks/1002").timeout(Duration.ofSeconds(5)).GET().build(), BodyHandlers.discarding())
+
+        assertThat(response.statusCode(), equalTo(200))
+        streams.forEach { it.cancel(true) }
     }
 
     private fun rename(accountId: String, taskId: Long) {

@@ -12,6 +12,8 @@ logging:
 management.endpoints.web.exposure.include: info,health,httptrace
 
 spring.jpa.show-sql: false
+# Otherwise each open stream of the sync events keeps a database connection until it ends, and the pool runs out
+spring.jpa.open-in-view: false
 spring.jpa.properties.hibernate.format_sql: false
 # Each statement is a round trip to the database, so the updates of one transaction go to it in one batch
 spring.jpa.properties.hibernate.jdbc.batch_size: 50
