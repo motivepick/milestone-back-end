@@ -1,4 +1,4 @@
-# Motive Back End [![Build Status](https://github.com/motivepick/motive-back-end/actions/workflows/master_motive-back-end.yml/badge.svg)](https://github.com/motivepick/motive-back-end/actions/workflows/master_motive-back-end.yml)
+# Motive Back End [![Build Status](https://github.com/motivepick/milestone-back-end/actions/workflows/master_milestone-back-end.yml/badge.svg)](https://github.com/motivepick/milestone-back-end/actions/workflows/master_milestone-back-end.yml)
 
 The service that is going to defeat the laziness.
 
@@ -134,8 +134,8 @@ Use [this guide](https://learn.microsoft.com/en-us/azure/developer/java/spring-f
 ## Build Docker Image
 
 ```shell
-docker image build -t yaskovdev/motive-back-end .
-docker image push yaskovdev/motive-back-end
+docker image build -t yaskovdev/milestone-back-end .
+docker image push yaskovdev/milestone-back-end
 ```
 
 ## How To Check The Status Of The Back End

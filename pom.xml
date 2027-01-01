@@ -9,9 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>org.motivepick</groupId>
-    <artifactId>motive-back-end</artifactId>
+    <artifactId>milestone-back-end</artifactId>
     <version>0.0.2-SNAPSHOT</version>
-    <name>motive-back-end</name>
+    <name>milestone-back-end</name>
     <description>MotivePick Spring Boot Application</description>
     <url/>
     <licenses>

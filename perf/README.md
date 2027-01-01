@@ -2,7 +2,7 @@
 
 Scripts to measure how fast the back end and the web app respond. They are not part of the build, run them by hand
 before and after a change that may affect performance. Results of past measurements are in
-[issue #29](https://github.com/motivepick/motive-back-end/issues/29).
+[issue #29](https://github.com/motivepick/milestone-back-end/issues/29).
 
 Each script logs in as a new temporary user and logs out at the end, which deletes the user with its tasks.
 

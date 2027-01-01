@@ -18,12 +18,12 @@ internal class SwaggerConfig {
                     .title("Milestone Back End API")
                     .description("Milestone Back End")
                     .version("0.0.2-SNAPSHOT")
-                    .license(License().name("MIT License").url("https://github.com/motivepick/motive-back-end?tab=MIT-1-ov-file#readme"))
+                    .license(License().name("MIT License").url("https://github.com/motivepick/milestone-back-end?tab=MIT-1-ov-file#readme"))
             )
             .externalDocs(
                 ExternalDocumentation()
                     .description("Milestone Back End Wiki Documentation")
-                    .url("https://github.com/motivepick/motive-back-end/wiki")
+                    .url("https://github.com/motivepick/milestone-back-end/wiki")
             )
     }
 }
