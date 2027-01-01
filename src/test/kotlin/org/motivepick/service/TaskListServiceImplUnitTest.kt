@@ -15,7 +15,6 @@ import org.motivepick.repository.UserRepository
 import org.motivepick.security.CurrentUser
 import java.time.LocalDateTime
 import java.util.*
-import java.util.concurrent.CountDownLatch
 
 class TaskListServiceImplUnitTest {
 
@@ -44,7 +43,7 @@ class TaskListServiceImplUnitTest {
         val task = task(10, inbox)
         `when`(taskRepository.findById(10)).thenReturn(Optional.of(task))
 
-        service.moveTask(INBOX, 10, INBOX, 2, 0, CountDownLatch(0))
+        service.moveTask(INBOX, 10, INBOX, 2)
 
         assertThat(inbox.orderedIds, equalTo(listOf(11L, 12L, 10L)))
         assertThat(task.taskList, sameInstance(inbox))
@@ -55,7 +54,7 @@ class TaskListServiceImplUnitTest {
         val task = task(11, inbox)
         `when`(taskRepository.findById(11)).thenReturn(Optional.of(task))
 
-        service.moveTask(INBOX, 11, CLOSED, 1, 0, CountDownLatch(0))
+        service.moveTask(INBOX, 11, CLOSED, 1)
 
         assertThat(inbox.orderedIds, equalTo(listOf(10L, 12L)))
         assertThat(closed.orderedIds, equalTo(listOf(20L, 11L)))
@@ -68,7 +67,7 @@ class TaskListServiceImplUnitTest {
         task.dueDate = LocalDateTime.now()
         `when`(taskRepository.findByIdAndVisibleTrue(11)).thenReturn(Optional.of(task))
 
-        val view = service.closeTask(11, 0, CountDownLatch(0))
+        val view = service.closeTask(11)
 
         assertThat(view.get().closed, equalTo(true))
         assertThat(task.closingDate, notNullValue())
@@ -85,7 +84,7 @@ class TaskListServiceImplUnitTest {
         task.dueDate = LocalDateTime.now()
         `when`(taskRepository.findByIdAndVisibleTrue(20)).thenReturn(Optional.of(task))
 
-        val view = service.reopenTask(20, 0, CountDownLatch(0))
+        val view = service.reopenTask(20)
 
         assertThat(view.get().closed, equalTo(false))
         assertThat(task.taskList, sameInstance(inbox))
@@ -98,7 +97,7 @@ class TaskListServiceImplUnitTest {
     fun shouldReopenTaskWithoutDueDateWithoutTouchingSchedule() {
         `when`(taskRepository.findByIdAndVisibleTrue(20)).thenReturn(Optional.of(task(20, closed)))
 
-        service.reopenTask(20, 0, CountDownLatch(0))
+        service.reopenTask(20)
 
         assertThat(schedule.orderedIds, equalTo(listOf(11L, 12L)))
     }
@@ -107,7 +106,7 @@ class TaskListServiceImplUnitTest {
     fun shouldReturnEmptyIfTaskToCloseDoesNotExist() {
         `when`(taskRepository.findByIdAndVisibleTrue(42)).thenReturn(Optional.empty())
 
-        assertThat(service.closeTask(42, 0, CountDownLatch(0)).isPresent, equalTo(false))
+        assertThat(service.closeTask(42).isPresent, equalTo(false))
         verifyNoInteractions(taskListRepository)
     }
 

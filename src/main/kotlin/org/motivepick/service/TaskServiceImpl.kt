@@ -52,6 +52,7 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun updateTaskById(taskId: Long, request: UpdateTaskRequest): TaskView? {
+        userRepository.lockByAccountId(currentUser.getAccountId())
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull()
         if (task == null) {
             return null
@@ -121,6 +122,7 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun createTask(request: CreateTaskRequest): TaskView {
+        userRepository.lockByAccountId(currentUser.getAccountId())
         val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), setOf(INBOX, SCHEDULE)).associateBy { it.type }
         val inbox = lists[INBOX] ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
         val task = taskFromRequest(inbox.user, request)
@@ -193,6 +195,7 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun rescheduleTask(taskId: Long, request: RescheduleTaskRequest): ScheduledTaskView {
+        userRepository.lockByAccountId(currentUser.getAccountId())
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: throw ResourceNotFoundException("Task with ID $taskId not found")
         if (request.dueDate != null) {
             task.dueDate = request.dueDate

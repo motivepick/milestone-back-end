@@ -23,7 +23,6 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.*
 import java.util.Optional.empty
-import java.util.concurrent.CountDownLatch
 import kotlin.jvm.optionals.getOrNull
 
 @Service
@@ -44,18 +43,20 @@ internal class TaskListServiceImpl(
     }
 
     @Transactional
-    override fun moveTask(sourceListId: TaskListType, taskId: Long, destinationListId: TaskListType, destinationIndex: Int, requestId: Long, latch: CountDownLatch): TaskView {
+    override fun moveTask(sourceListId: TaskListType, taskId: Long, destinationListId: TaskListType, destinationIndex: Int): TaskView {
+        lockCurrentUser()
         val task = taskRepository.findByIdOrNull(taskId) ?: throw ResourceNotFoundException("Task with ID $taskId not found")
         val lists = findTaskLists(sourceListId, destinationListId)
-        moveTask(task, lists[sourceListId]!!, lists[destinationListId]!!, destinationIndex, requestId, latch)
+        moveTask(task, lists[sourceListId]!!, lists[destinationListId]!!, destinationIndex)
         return task.view()
     }
 
     @Transactional
-    override fun closeTask(taskId: Long, requestId: Long, latch: CountDownLatch): Optional<TaskView> {
+    override fun closeTask(taskId: Long): Optional<TaskView> {
+        lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
         val lists = findTaskLists(CLOSED, SCHEDULE)
-        moveTask(task, task.taskList!!, lists[CLOSED]!!, 0, requestId, latch)
+        moveTask(task, task.taskList!!, lists[CLOSED]!!, 0)
         task.closed = true
         task.closingDate = LocalDateTime.now(ZoneOffset.UTC)
         val schedule = lists[SCHEDULE]!!
@@ -67,10 +68,11 @@ internal class TaskListServiceImpl(
     }
 
     @Transactional
-    override fun reopenTask(taskId: Long, requestId: Long, latch: CountDownLatch): Optional<TaskView> {
+    override fun reopenTask(taskId: Long): Optional<TaskView> {
+        lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
         val lists = findTaskLists(INBOX, SCHEDULE)
-        moveTask(task, task.taskList!!, lists[INBOX]!!, 0, requestId, latch)
+        moveTask(task, task.taskList!!, lists[INBOX]!!, 0)
         task.closed = false
         task.created = LocalDateTime.now()
         if (task.dueDate != null) {
@@ -82,10 +84,7 @@ internal class TaskListServiceImpl(
     }
 
     // Changes of the managed entities are flushed on commit, so the method does not call save() explicitly
-    private fun moveTask(task: TaskEntity, sourceList: TaskListEntity, destinationList: TaskListEntity, destinationIndex: Int, requestId: Long, latch: CountDownLatch) {
-        if (requestId > 0) {
-            latch.await()
-        }
+    private fun moveTask(task: TaskEntity, sourceList: TaskListEntity, destinationList: TaskListEntity, destinationIndex: Int) {
         if (sourceList.id == destinationList.id) {
             sourceList.orderedIds = sourceList.orderedIds.filter { it != task.id }.add(destinationIndex, task.id)
         } else {
@@ -93,6 +92,11 @@ internal class TaskListServiceImpl(
             destinationList.orderedIds = destinationList.orderedIds.add(destinationIndex, task.id)
             task.taskList = destinationList
         }
+    }
+
+    // Must go before reading the lists, otherwise a concurrent change of them gets lost
+    private fun lockCurrentUser() {
+        userRepository.lockByAccountId(currentUser.getAccountId())
     }
 
     private fun findTaskLists(vararg types: TaskListType): Map<TaskListType, TaskListEntity> {
