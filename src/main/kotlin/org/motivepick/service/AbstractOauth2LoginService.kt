@@ -8,7 +8,6 @@ import org.motivepick.repository.LoginStateRepository
 import org.motivepick.security.AbstractOauth2Client
 import org.springframework.security.authentication.AuthenticationServiceException
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder
 import org.springframework.web.util.UriComponentsBuilder
 import java.util.*
 import jakarta.servlet.http.HttpServletRequest
@@ -32,10 +31,7 @@ internal abstract class AbstractOauth2LoginService<T>(
         val mobile = request.getParameter("mobile") != null
         loginStateRepository.save(LoginStateEntity(uuid, mobile))
 
-        val redirectUrl = ServletUriComponentsBuilder.fromCurrentRequestUri()
-            .scheme(if (serverConfig.enforceHttpsForOauth) "https" else "http")
-            .path("/callback")
-            .toUriString()
+        val redirectUrl = redirectUri(request) + "/callback"
 
         val authorizationUri = UriComponentsBuilder.fromUriString(config.userAuthorizationUri)
             .queryParam("client_id", config.clientId)
@@ -54,9 +50,7 @@ internal abstract class AbstractOauth2LoginService<T>(
         val state = loginStateRepository.findByStateUuid(stateUuid)
             .orElseThrow { AuthenticationServiceException("Provided state is incorrect or expired") }
 
-        val redirectUrl = ServletUriComponentsBuilder.fromCurrentRequestUri()
-            .scheme(if (serverConfig.enforceHttpsForOauth) "https" else "http")
-            .toUriString()
+        val redirectUrl = redirectUri(request)
         val oAuth2Profile = oauth2Client.fetchUserProfile(code, redirectUrl)
         val currentAccountId = extractCurrentAccountId(request)
         userService.createUserWithTasksIfNotExists(currentAccountId, oAuth2Profile, locale.language)
@@ -80,4 +74,10 @@ internal abstract class AbstractOauth2LoginService<T>(
         }
         return ""
     }
+
+    /**
+     * The URI the OAuth provider sends the user back to. It starts with the configured URL and not with the host of the
+     * request, because the requests come through the proxy of the Web app, and the providers accept only the registered URIs.
+     */
+    private fun redirectUri(request: HttpServletRequest): String = serverConfig.oauthRedirectBaseUrl + request.requestURI
 }

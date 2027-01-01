@@ -6,8 +6,8 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class ServerConfig(
 
-    @Value("\${enforce.https.for.oauth}")
-    val enforceHttpsForOauth: Boolean,
+    @Value("\${oauth.redirect.base.url}")
+    val oauthRedirectBaseUrl: String,
 
     @Value("\${authentication.success.url.web}")
     val authenticationSuccessUrlWeb: String,
@@ -22,8 +22,5 @@ class ServerConfig(
     val cookieDomain: String,
 
     @Value("\${cookie.secure}")
-    val cookieSecure: Boolean,
-
-    @Value("\${cors.allowedOriginPattern}")
-    val corsAllowedOriginPattern: String
+    val cookieSecure: Boolean
 )

@@ -63,12 +63,13 @@ as on the following screenshot:
 
 It is useful if you want to, say, debug a mobile client against the back end that is running on a local computer.
 
-1. Configure port forwarding for ports `3000` and `8080`. They should be forwarded to your local computer where the back
-   end and the Web app will be running. You can find the IP address of the computer using the `ipconfig` command (`ifconfig | grep inet` on macOS). It
+1. Configure port forwarding for port `3000`. It should be forwarded to your local computer where the back end and the
+   Web app will be running. The Web app proxies `/api/*` to the back end, so port `8080` does not need to be exposed.
+   You can find the IP address of the computer using the `ipconfig` command (`ifconfig | grep inet` on macOS). It
    usually starts with `192.168`.
 2. Create a DNS `A` record for your domain (assuming your domain is `yaskovdev.com`). The record should map
-   both `milestone-local.yaskovdev.com` and `api.milestone-local.yaskovdev.com` to the same IP address: a public IP
-   address of your local network. You can find it [here](https://www.whatismyip.com/).
+   `milestone-local.yaskovdev.com` to a public IP address of your local network. You can find
+   it [here](https://www.whatismyip.com/).
 3. Wait for some time for the DNS record to become visible everywhere.
 4. Make sure that both your local computer and your phone are connected to your local network (local router).
 5. In `application-local.yml` replace the value of `authentication.success.url.web`
@@ -76,13 +77,13 @@ It is useful if you want to, say, debug a mobile client against the back end tha
 6. In `application-local.yml` replace the value of `logout.success.url`
    with `http://milestone-local.yaskovdev.com:3000/login`.
 7. In `application-local.yml` replace the value of `cookie.domain` with `milestone-local.yaskovdev.com`.
-8. In the `motive-web-app`, in the `.env.development` file, replace the value of `REACT_APP_API_URL`
-   with `http://api.milestone-local.yaskovdev.com:8080`.
-9. Run both the back end and the Web app.
-10. Make sure the back end is running and accessible by
-    opening http://api.milestone-local.yaskovdev.com:8080/actuator/health.
-11. Make sure the Web app is running and accessible by opening http://api.milestone-local.yaskovdev.com:3000.
-12. In your phone open http://milestone-local.yaskovdev.com:3000.
+8. In `application-local.yml` replace the value of `oauth.redirect.base.url`
+   with `http://milestone-local.yaskovdev.com:3000/api`. Register the resulting callback URLs (for
+   example, `http://milestone-local.yaskovdev.com:3000/api/oauth2/authorization/github/callback`) in the OAuth apps.
+9. Run the back end, then run the Web app with `npm start -- --host`, so that it listens on all network interfaces.
+10. Make sure the back end is accessible through the Web app by
+    opening http://milestone-local.yaskovdev.com:3000/api/actuator/health.
+11. In your phone open http://milestone-local.yaskovdev.com:3000.
 
 ## How To Configure OpenAI Locally
 
@@ -141,7 +142,7 @@ docker image push yaskovdev/motive-back-end
 
 For Local, go to http://localhost:8080/actuator/health.
 
-For Prod, go to https://api.milestone.yaskovdev.com/actuator/health.
+For Prod, go to https://milestone.yaskovdev.com/api/actuator/health.
 
 ## How To Measure Performance
 
@@ -151,7 +152,7 @@ See [perf/README.md](perf/README.md).
 
 For Local, use [this link](http://localhost:8080/swagger-ui/index.html).
 
-For Prod, use [this link](https://api.milestone.yaskovdev.com/swagger-ui/index.html).
+For Prod, use [this link](https://milestone.yaskovdev.com/api/swagger-ui/index.html).
 
 ## Troubleshooting
 

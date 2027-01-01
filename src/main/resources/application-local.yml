@@ -3,7 +3,7 @@ spring.datasource:
   username: postgres
   password: postgres
 
-enforce.https.for.oauth: false
+oauth.redirect.base.url: http://localhost:8080
 
 github:
   clientId: Ov23liyzNkFyK7z81NLq

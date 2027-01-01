@@ -12,7 +12,7 @@ spring.datasource:
 
 spring.liquibase.drop-first: true
 
-enforce.https.for.oauth: true
+oauth.redirect.base.url: https://localhost/api
 
 authentication.success.url.web: http://test
 authentication.success.url.mobile: test://

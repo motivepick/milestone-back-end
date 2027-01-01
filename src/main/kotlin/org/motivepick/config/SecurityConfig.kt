@@ -14,7 +14,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
-import org.springframework.web.cors.CorsConfiguration
 
 @Configuration
 @EnableWebSecurity
@@ -50,18 +49,7 @@ internal class SecurityConfig {
 
     @Bean
     fun filterChain(http: HttpSecurity): SecurityFilterChain = http
-        .cors {
-            it.configurationSource {
-                val configuration = CorsConfiguration()
-                configuration.allowCredentials = true
-                configuration.allowedOriginPatterns = listOf(config.corsAllowedOriginPattern)
-                configuration.allowedMethods = listOf("GET", "POST", "PUT", "DELETE")
-                configuration.allowedHeaders = listOf("Content-Type")
-                // Without it the browser sends a preflight request before almost every request of the Web app
-                configuration.maxAge = 86400
-                configuration
-            }
-        }
+        // No CORS: the Web app passes the requests at its own origin to the back end, so the browser makes no cross-origin ones
         .sessionManagement {
             it.sessionCreationPolicy(STATELESS)
         }

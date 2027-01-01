@@ -19,7 +19,7 @@ python3 -m playwright install --only-shell chromium
 ## API Response Times
 
 ```shell
-python3 api_timings.py https://api.milestone.yaskovdev.com
+python3 api_timings.py https://milestone.yaskovdev.com/api
 ```
 
 Prints the median and the minimum response time of the main endpoints, including closing and reopening a task. Pass
@@ -42,7 +42,7 @@ PostgreSQL container from the main [README](../README.md): it temporarily turns 
 ## Page Load
 
 ```shell
-python3 page_load.py --web https://milestone.yaskovdev.com --api https://api.milestone.yaskovdev.com --screenshots /tmp/page-load
+python3 page_load.py --web https://milestone.yaskovdev.com --api https://milestone.yaskovdev.com/api --screenshots /tmp/page-load
 ```
 
 Opens the web app on an emulated slow network (`--latency`, `--kbps`) and prints what is on the screen every time it

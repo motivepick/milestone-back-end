@@ -3,7 +3,8 @@ spring.datasource:
   username: ${SPRING_DATASOURCE_USERNAME}
   password: ${SPRING_DATASOURCE_PASSWORD}
 
-enforce.https.for.oauth: true
+# The Web app passes https://milestone.yaskovdev.com/api/* to the back end, the OAuth apps have the callbacks registered there
+oauth.redirect.base.url: https://milestone.yaskovdev.com/api
 
 github:
   clientId: Ov23liyzNkFyK7z81NLq
@@ -27,4 +28,3 @@ jwt.token:
   issuer: https://api.milestone.yaskovdev.com
   signing.key: ${JWT_TOKEN_SIGNING_KEY}
 
-cors.allowedOriginPattern: 'https://milestone.yaskovdev.com'

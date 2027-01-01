@@ -79,6 +79,17 @@ class GitHubControllerIntegrationTest {
     private lateinit var transactionTemplate: TransactionTemplate
 
     @Test
+    fun `should send the user to GitHub with the callback at the configured URL`() {
+        val result = mockMvc
+            .perform(get("/oauth2/authorization/github").header("Host", "milestone-back-end.azurewebsites.net"))
+            .andExpect(status().isFound())
+            .andReturn()
+
+        val location = UriComponentsBuilder.fromUriString(result.response.redirectedUrl!!).build()
+        assertThat(location.queryParams.getFirst("redirect_uri"), equalTo("https://localhost/api/oauth2/authorization/github/callback"))
+    }
+
+    @Test
     fun `should create initial tasks when user creates new permanent account`() {
         configureHttpClient(NEW_USER_ACCOUNT_ID)
 
@@ -169,7 +180,7 @@ class GitHubControllerIntegrationTest {
             .queryParam("client_id", "testClientId")
             .queryParam("client_secret", "testClientSecret")
             .queryParam("code", GITHUB_TEMPORARY_CODE)
-            .queryParam("redirect_uri", "https://localhost/oauth2/authorization/github/callback")
+            .queryParam("redirect_uri", "https://localhost/api/oauth2/authorization/github/callback")
             .build()
             .toUri()
         val fetchProfileUri: URI = UriComponentsBuilder.fromUriString("https://api.github.com/user")
