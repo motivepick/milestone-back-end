@@ -76,13 +76,14 @@ class SyncControllerIntegrationTest {
 
         assertThat(sync.full, equalTo(true))
         assertThat(sync.tasks.map { it.id }, containsInAnyOrder(1002L, 1003L))
-        assertThat(sync.lists.map { it.type to it.taskIds }, containsInAnyOrder(INBOX to listOf(1002L), CLOSED to listOf(1003L), SCHEDULE to listOf(1002L)))
+        assertThat(listOf(INBOX, CLOSED, SCHEDULE).map { it to sync.ids(it) }, contains(INBOX to listOf(1002L), CLOSED to listOf(1003L), SCHEDULE to listOf(1002L)))
         assertThat(sync.tasks.first { it.id == 1002L }.listId, equalTo(1002L))
     }
 
     @Test
     fun `should return only what changed since the given number`() {
-        val start = sync(0).seq
+        val full = sync(0)
+        val start = full.seq
 
         rename(1002, "Renamed")
         val renamed = sync(start)
@@ -93,8 +94,10 @@ class SyncControllerIntegrationTest {
 
         taskController.close(1002)
         val closed = sync(renamed.seq)
-        assertThat(closed.tasks.map { it.id to it.closed }, contains(1002L to true))
-        assertThat(closed.lists.map { it.type to it.taskIds }, containsInAnyOrder(INBOX to emptyList(), CLOSED to listOf(1002L, 1003L), SCHEDULE to emptyList()))
+        // Only the task changes: its list and its key put it on top of the closed ones
+        assertThat(closed.tasks.map { Triple(it.id, it.closed, it.listId) }, contains(Triple(1002L, true, full.lists.first { it.type == CLOSED }.id)))
+        assertThat(closed.tasks.first().orderKey!! < full.tasks.first { it.id == 1003L }.orderKey!!, equalTo(true))
+        assertThat(closed.lists, empty())
 
         assertThat(sync(closed.seq).tasks, empty())
     }
@@ -110,7 +113,7 @@ class SyncControllerIntegrationTest {
     }
 
     @Test
-    fun `should return a moved task together with both lists`() {
+    fun `should return a moved task together with a new list`() {
         val start = sync(0).seq
 
         taskListController.moveTask(MoveTaskRequest().also {
@@ -123,7 +126,8 @@ class SyncControllerIntegrationTest {
         val moved = sync(start)
         val later = moved.lists.first { it.type == LATER }
         assertThat(moved.tasks.map { it.id to it.listId }, contains(1002L to later.id))
-        assertThat(moved.lists.map { it.type to it.taskIds }, hasItems(INBOX to emptyList(), LATER to listOf(1002L)))
+        // The list of later is new to the user
+        assertThat(moved.lists.map { it.type }, contains(LATER))
     }
 
     @Test

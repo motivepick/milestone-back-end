@@ -9,7 +9,7 @@ import org.motivepick.domain.entity.TaskListType
 import org.motivepick.domain.entity.TaskListType.CLOSED
 import org.motivepick.domain.entity.TaskListType.INBOX
 import org.motivepick.domain.entity.TaskListType.LATER
-import org.motivepick.domain.entity.TaskListType.SCHEDULE
+import org.motivepick.domain.model.OrderKeys
 import org.motivepick.domain.view.CreateTaskRequest
 import org.motivepick.domain.view.SyncCommand
 import org.motivepick.domain.view.SyncCommandResult
@@ -19,7 +19,6 @@ import org.motivepick.domain.view.SyncCommandStatus.OVERWRITTEN
 import org.motivepick.domain.view.SyncCommandStatus.REJECTED
 import org.motivepick.domain.view.SyncResultView
 import org.motivepick.exception.ResourceNotFoundException
-import org.motivepick.repository.TaskListRepository
 import org.motivepick.repository.TaskRepository
 import org.motivepick.repository.UserRepository
 import org.motivepick.security.CurrentUser
@@ -43,9 +42,9 @@ class SyncCommandService(
     private val currentUser: CurrentUser,
     private val userRepository: UserRepository,
     private val taskRepository: TaskRepository,
-    private val taskListRepository: TaskListRepository,
     private val taskService: TaskService,
     private val taskListService: TaskListService,
+    private val taskOrder: TaskOrder,
     private val history: TaskHistoryRecorder,
     private val jdbc: JdbcTemplate,
     private val entityManager: EntityManager
@@ -90,10 +89,14 @@ class SyncCommandService(
         }
         val task: TaskEntity = existing
         // A change wins unless the field changed after the client's base number at a later time
+        fun changedLater(field: TaskField) = history.findChangedAtSince(task.id, field, command.baseSeq)?.isAfter(changedAt) ?: false
+        fun lose(field: TaskField, current: String?, new: String?) {
+            if (current != new) history.recordLost(task.id, field, current, new, changedAt, command.commandId)
+        }
         fun wins(field: TaskField, current: String?, new: String?): Boolean {
-            val changedLater = history.findChangedAtSince(task.id, field, command.baseSeq)?.isAfter(changedAt) ?: false
-            if (changedLater && current != new) history.recordLost(task.id, field, current, new, changedAt, command.commandId)
-            return !changedLater
+            if (!changedLater(field)) return true
+            lose(field, current, new)
+            return false
         }
         var overwritten = false
         changes.deleted?.let { deleted ->
@@ -108,8 +111,18 @@ class SyncCommandService(
         changes.dueDate?.let { dueDate ->
             if (wins(TaskField.DUE_DATE, TaskField.DUE_DATE.valueOf(task), dueDate.value?.atOffset(UTC)?.toString())) schedule(task, dueDate.value) else overwritten = true
         }
-        changes.list?.let { list ->
-            if (wins(TaskField.LIST, task.taskList!!.type.name, list.name)) moveTo(task, list) else overwritten = true
+        // The list and the place in it change together
+        if (changes.list != null || changes.orderKey != null) {
+            if (changedLater(TaskField.LIST) || changedLater(TaskField.ORDER_KEY)) {
+                changes.list?.let { lose(TaskField.LIST, task.taskList!!.type.name, it.name) }
+                changes.orderKey?.let { lose(TaskField.ORDER_KEY, task.orderKey, it) }
+                overwritten = true
+            } else {
+                place(task, changes.list, changes.orderKey)
+            }
+        }
+        changes.scheduleOrderKey?.let { key ->
+            if (wins(TaskField.SCHEDULE_ORDER_KEY, task.scheduleOrderKey, key)) task.scheduleOrderKey = key else overwritten = true
         }
         return if (overwritten) OVERWRITTEN else APPLIED
     }
@@ -120,19 +133,26 @@ class SyncCommandService(
         request.dueDate = changes.dueDate?.value
         request.uuid = uuid
         val task = taskRepository.findById(taskService.createTask(request).id).get()
-        changes.list?.let { moveTo(task, it) }
+        place(task, changes.list, changes.orderKey)
+        changes.scheduleOrderKey?.let { task.scheduleOrderKey = it }
         if (changes.deleted == true) task.visible = false
         return APPLIED
     }
 
     private fun schedule(task: TaskEntity, dueDate: LocalDateTime?) {
-        val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-        if (dueDate == null) {
-            schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
-        } else if (task.dueDate == null && !task.closed) {
-            schedule.orderedIds = listOf(task.id) + schedule.orderedIds
-        }
+        val scheduled = task.dueDate != null
         task.dueDate = dueDate
+        if (dueDate == null) {
+            task.scheduleOrderKey = null
+        } else if (!scheduled) {
+            taskOrder.prependToSchedule(task)
+        }
+    }
+
+    // On top of the list if the client did not say where
+    private fun place(task: TaskEntity, list: TaskListType?, orderKey: String?) {
+        list?.let { moveTo(task, it) }
+        orderKey?.let { task.orderKey = it }
     }
 
     // To the top of the list, the way the apps move tasks
@@ -143,7 +163,6 @@ class SyncCommandService(
         }
         if (list == CLOSED) {
             taskListService.moveTask(current, task.id, CLOSED, 0)
-            removeFromSchedule(task)
             task.closed = true
             task.closingDate = LocalDateTime.now(UTC)
             return
@@ -152,31 +171,29 @@ class SyncCommandService(
             taskListService.moveTask(CLOSED, task.id, INBOX, 0)
             task.closed = false
             task.created = LocalDateTime.now(UTC)
-            task.dueDate?.let { addToSchedule(task) }
+            task.dueDate?.let { taskOrder.prependToSchedule(task) }
         }
         if (list == LATER || current != CLOSED) {
             taskListService.moveTask(task.taskList!!.type, task.id, list, 0)
         }
     }
 
-    private fun removeFromSchedule(task: TaskEntity) {
-        val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-        schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
-    }
-
-    private fun addToSchedule(task: TaskEntity) {
-        val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-        schedule.orderedIds = listOf(task.id) + schedule.orderedIds.filter { it != task.id }
-    }
-
     private class DueDate(val value: LocalDateTime?)
 
-    private class Changes(val name: String?, val description: String?, val dueDate: DueDate?, val list: TaskListType?, val deleted: Boolean?)
+    private class Changes(
+        val name: String?,
+        val description: String?,
+        val dueDate: DueDate?,
+        val list: TaskListType?,
+        val orderKey: String?,
+        val scheduleOrderKey: String?,
+        val deleted: Boolean?
+    )
 
     // Null if the command is invalid
     private fun parse(command: SyncCommand): Changes? {
         val changes = command.changes
-        if (changes.keys.any { it !in setOf("name", "description", "dueDate", "list", "deleted") }) return null
+        if (changes.keys.any { it !in setOf("name", "description", "dueDate", "list", "orderKey", "scheduleOrderKey", "deleted") }) return null
         val name = if ("name" in changes) (changes["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null else null
         val description = if ("description" in changes) (changes["description"] as? String ?: return null).trim() else null
         val dueDate = if ("dueDate" in changes) {
@@ -189,8 +206,10 @@ class SyncCommandService(
         val list = if ("list" in changes) {
             (changes["list"] as? String)?.let { runCatching { TaskListType.valueOf(it) }.getOrNull() }?.takeIf { it in setOf(INBOX, LATER, CLOSED) } ?: return null
         } else null
+        val orderKey = if ("orderKey" in changes) (changes["orderKey"] as? String)?.takeIf(OrderKeys::isValid) ?: return null else null
+        val scheduleOrderKey = if ("scheduleOrderKey" in changes) (changes["scheduleOrderKey"] as? String)?.takeIf(OrderKeys::isValid) ?: return null else null
         val deleted = if ("deleted" in changes) changes["deleted"] as? Boolean ?: return null else null
-        return Changes(name, description, dueDate, list, deleted)
+        return Changes(name, description, dueDate, list, orderKey, scheduleOrderKey, deleted)
     }
 
     private fun parseDate(value: String): LocalDateTime? = try {

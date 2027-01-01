@@ -20,15 +20,18 @@ data class SyncedTaskView(
     val closed: Boolean,
     val closingDate: OffsetDateTime?,
     val listId: Long?,
+    // The task's place in its list and in the schedule, the clients sort by the key and then by the ID
+    val orderKey: String?,
+    val scheduleOrderKey: String?,
     val deleted: Boolean
 )
 
-data class SyncedTaskListView(val id: Long, val type: TaskListType, val taskIds: List<Long>)
+data class SyncedTaskListView(val id: Long, val type: TaskListType)
 
 /**
  * A change of a task made on a client, maybe offline. Sent again after a lost response, it is not applied twice. The
  * changes has only the fields that changed: name, description, dueDate (null removes it), list (INBOX, LATER or
- * CLOSED) and deleted. A task the back end does not know is created, then the name is required.
+ * CLOSED), orderKey (the place in the list, on top if the list changes without it), scheduleOrderKey and deleted. A task the back end does not know is created, then the name is required.
  */
 data class SyncCommand(
     val commandId: UUID,

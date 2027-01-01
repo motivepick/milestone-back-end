@@ -75,8 +75,8 @@ class SyncCommandsIntegrationTest {
         val sync = sync()
         val created = sync.tasks.filter { it.uuid == uuid }
         assertThat(created.map { it.name }, equalTo(listOf("Made offline")))
-        assertThat(sync.lists.first { it.type == INBOX }.taskIds.first(), equalTo(created.first().id))
-        assertThat(sync.lists.first { it.type == SCHEDULE }.taskIds.first(), equalTo(created.first().id))
+        assertThat(sync.ids(INBOX).first(), equalTo(created.first().id))
+        assertThat(sync.ids(SCHEDULE).first(), equalTo(created.first().id))
     }
 
     @Test
@@ -134,9 +134,9 @@ class SyncCommandsIntegrationTest {
         assertThat(send(command(uuid, mapOf("list" to "CLOSED"))), equalTo(listOf(APPLIED)))
 
         val sync = sync()
-        assertThat(sync.lists.first { it.type == CLOSED }.taskIds, equalTo(listOf(1002L, 1003L)))
-        assertThat(sync.lists.first { it.type == INBOX }.taskIds, empty())
-        assertThat(sync.lists.first { it.type == SCHEDULE }.taskIds, empty())
+        assertThat(sync.ids(CLOSED), equalTo(listOf(1002L, 1003L)))
+        assertThat(sync.ids(INBOX), empty())
+        assertThat(sync.ids(SCHEDULE), empty())
         assertThat(sync.tasks.first { it.id == 1002L }.closed, equalTo(true))
     }
 
@@ -147,8 +147,8 @@ class SyncCommandsIntegrationTest {
         assertThat(send(command(uuid, mapOf("list" to "LATER"))), equalTo(listOf(APPLIED)))
 
         val sync = sync()
-        assertThat(sync.lists.first { it.type == LATER }.taskIds, equalTo(listOf(1003L)))
-        assertThat(sync.lists.first { it.type == CLOSED }.taskIds, empty())
+        assertThat(sync.ids(LATER), equalTo(listOf(1003L)))
+        assertThat(sync.ids(CLOSED), empty())
         assertThat(sync.tasks.first { it.id == 1003L }.closed, equalTo(false))
     }
 

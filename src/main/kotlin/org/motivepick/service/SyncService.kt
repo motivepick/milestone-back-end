@@ -52,8 +52,10 @@ class SyncService(
         closed,
         closingDate?.atOffset(UTC),
         taskList?.id,
+        orderKey,
+        scheduleOrderKey,
         !visible
     )
 
-    private fun TaskListEntity.synced() = SyncedTaskListView(id, type, orderedIds)
+    private fun TaskListEntity.synced() = SyncedTaskListView(id, type)
 }

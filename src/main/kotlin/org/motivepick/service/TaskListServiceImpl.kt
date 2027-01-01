@@ -1,13 +1,11 @@
 package org.motivepick.service
 
-import org.motivepick.domain.entity.TaskEntity
 import org.motivepick.domain.entity.TaskListEntity
 import org.motivepick.domain.entity.TaskListType
 import org.motivepick.domain.entity.TaskListType.*
 import org.motivepick.domain.model.TaskList
 import org.motivepick.domain.view.TaskView
 import org.motivepick.exception.ResourceNotFoundException
-import org.motivepick.extensions.ListExtensions.add
 import org.motivepick.extensions.TaskEntityExtensions.view
 import org.motivepick.extensions.TaskListEntityExtensions.model
 import org.motivepick.repository.TaskListRepository
@@ -30,7 +28,8 @@ internal class TaskListServiceImpl(
     private val currentUser: CurrentUser,
     private val userRepository: UserRepository,
     private val taskRepository: TaskRepository,
-    private val taskListRepository: TaskListRepository
+    private val taskListRepository: TaskListRepository,
+    private val taskOrder: TaskOrder
 ) : TaskListService {
 
     private val logger: Logger = LoggerFactory.getLogger(TaskListServiceImpl::class.java)
@@ -39,15 +38,14 @@ internal class TaskListServiceImpl(
     override fun createTaskList(): TaskList {
         val accountId = currentUser.getAccountId()
         val user = userRepository.findByAccountId(accountId) ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
-        return taskListRepository.save(TaskListEntity(user, CUSTOM, listOf())).model()
+        return taskListRepository.save(TaskListEntity(user, CUSTOM)).model()
     }
 
     @Transactional
     override fun moveTask(sourceListId: TaskListType, taskId: Long, destinationListId: TaskListType, destinationIndex: Int): TaskView {
         lockCurrentUser()
         val task = taskRepository.findByIdOrNull(taskId) ?: throw ResourceNotFoundException("Task with ID $taskId not found")
-        val lists = findTaskLists(sourceListId, destinationListId)
-        moveTask(task, lists[sourceListId]!!, lists[destinationListId]!!, destinationIndex)
+        taskOrder.place(task, findTaskLists(destinationListId)[destinationListId]!!, destinationIndex)
         return task.view()
     }
 
@@ -55,14 +53,10 @@ internal class TaskListServiceImpl(
     override fun closeTask(taskId: Long): Optional<TaskView> {
         lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
-        val lists = findTaskLists(CLOSED, SCHEDULE)
-        moveTask(task, task.taskList!!, lists[CLOSED]!!, 0)
+        // Leaves the schedule, which has the tasks of the inbox only
+        taskOrder.prepend(task, findTaskLists(CLOSED)[CLOSED]!!)
         task.closed = true
         task.closingDate = LocalDateTime.now(ZoneOffset.UTC)
-        val schedule = lists[SCHEDULE]!!
-        if (schedule.orderedIds.contains(task.id)) {
-            schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
-        }
         logger.info("Closed task with ID {}", task.id)
         return Optional.of(task.view())
     }
@@ -71,27 +65,14 @@ internal class TaskListServiceImpl(
     override fun reopenTask(taskId: Long): Optional<TaskView> {
         lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
-        val lists = findTaskLists(INBOX, SCHEDULE)
-        moveTask(task, task.taskList!!, lists[INBOX]!!, 0)
+        taskOrder.prepend(task, findTaskLists(INBOX)[INBOX]!!)
         task.closed = false
         task.created = LocalDateTime.now()
         if (task.dueDate != null) {
-            val schedule = lists[SCHEDULE]!!
-            schedule.orderedIds = listOf(task.id) + schedule.orderedIds
+            taskOrder.prependToSchedule(task)
         }
         logger.info("Reopened task with ID {}", task.id)
         return Optional.of(task.view())
-    }
-
-    // Changes of the managed entities are flushed on commit, so the method does not call save() explicitly
-    private fun moveTask(task: TaskEntity, sourceList: TaskListEntity, destinationList: TaskListEntity, destinationIndex: Int) {
-        if (sourceList.id == destinationList.id) {
-            sourceList.orderedIds = sourceList.orderedIds.filter { it != task.id }.add(destinationIndex, task.id)
-        } else {
-            sourceList.orderedIds = sourceList.orderedIds.filter { it != task.id }
-            destinationList.orderedIds = destinationList.orderedIds.add(destinationIndex, task.id)
-            task.taskList = destinationList
-        }
     }
 
     // Must go before reading the lists, otherwise a concurrent change of them gets lost
@@ -107,6 +88,6 @@ internal class TaskListServiceImpl(
         }
         // The users created before the list appeared get it on the first move to it
         val user = userRepository.findByAccountId(accountId) ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
-        return lists + (LATER to taskListRepository.save(TaskListEntity(user, LATER, emptyList())))
+        return lists + (LATER to taskListRepository.save(TaskListEntity(user, LATER)))
     }
 }

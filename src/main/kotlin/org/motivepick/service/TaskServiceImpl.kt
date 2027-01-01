@@ -18,12 +18,11 @@ import org.motivepick.repository.TaskRepository
 import org.motivepick.repository.UserRepository
 import org.motivepick.security.CurrentUser
 import org.motivepick.security.UserNotAuthorizedException
-import org.motivepick.service.Constants.EXCLUSIVE_TASK_LISTS
-import org.motivepick.service.Constants.INCLUSIVE_TASK_LISTS
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import kotlin.jvm.optionals.getOrNull
@@ -34,7 +33,8 @@ internal class TaskServiceImpl(
     private val userRepository: UserRepository,
     private val taskRepository: TaskRepository,
     private val currentUser: CurrentUser,
-    private val taskListRepository: TaskListRepository
+    private val taskListRepository: TaskListRepository,
+    private val taskOrder: TaskOrder
 ) : TaskService {
 
     private val logger: Logger = LoggerFactory.getLogger(TaskServiceImpl::class.java)
@@ -64,16 +64,11 @@ internal class TaskServiceImpl(
             request.closed?.let { task.closed = it }
             if (request.deleteDueDate) {
                 task.dueDate = null
-                val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-                schedule.orderedIds = schedule.orderedIds.filter { it != task.id }
-                taskListRepository.save(schedule)
+                task.scheduleOrderKey = null
             } else if (request.dueDate != null) {
-                if (task.dueDate == null) {
-                    val schedule = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), SCHEDULE)!!
-                    schedule.orderedIds = listOf(task.id) + schedule.orderedIds
-                    taskListRepository.save(schedule)
-                }
+                val scheduled = task.dueDate != null
                 task.dueDate = request.dueDate
+                if (!scheduled) taskOrder.prependToSchedule(task)
             }
             return taskRepository.save(task).view()
         }
@@ -99,39 +94,29 @@ internal class TaskServiceImpl(
         val taskList = findTaskList(accountId, listId)
             ?: if (listId == LATER.name) return PageImpl(emptyList(), pageable, 0)
             else throw ResourceNotFoundException("Task list with ID or type $listId not found for user $accountId")
-        val taskIdsPage = taskList.orderedIds.withPageable(pageable)
-        val tasks = taskRepository.findAllByIdInAndVisibleTrue(taskIdsPage.content).map { it.view() }
-        val taskToId: Map<Long?, TaskView> = tasks.associateBy { it.id }
-        return PageImpl(taskIdsPage.mapNotNull { taskToId[it] }, pageable, taskIdsPage.totalElements)
+        if (taskList.type == SCHEDULE) {
+            return taskRepository.findScheduleInOrder(taskList.user.id, Pageable.unpaged()).map { it.view() }.withPageable(pageable)
+        }
+        return taskRepository.findInOrder(taskList.id, pageable).map { it.view() }
     }
 
     @Transactional
     override fun findScheduleForCurrentUser(): List<ScheduledTaskView> {
-        val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), setOf(SCHEDULE, INBOX)).associateBy { it.type }
-        val schedule = lists[SCHEDULE]!!
-        val openTaskIds = HashSet(lists[INBOX]?.orderedIds ?: emptyList())
-        val scheduleTaskIds = schedule.orderedIds.filter { openTaskIds.contains(it) }
-        val taskToId = taskRepository
-            .findAllByIdInAndVisibleTrue(scheduleTaskIds)
-            .map { ScheduledTask.from(it) }
-            .associateBy { it.id }
-        return scheduleTaskIds
-            .mapNotNull { taskToId[it] }
-            .map { it.view() }
+        val user = userRepository.findByAccountId(currentUser.getAccountId()) ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
+        return taskRepository.findScheduleInOrder(user.id, Pageable.unpaged()).map { ScheduledTask.from(it).view() }
     }
 
     @Transactional
     override fun createTask(request: CreateTaskRequest): TaskView {
         userRepository.lockByAccountId(currentUser.getAccountId())
-        val lists = taskListRepository.findAllByUserAccountIdAndTypeIn(currentUser.getAccountId(), setOf(INBOX, SCHEDULE)).associateBy { it.type }
-        val inbox = lists[INBOX] ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
+        val inbox = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), INBOX)
+            ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
         val task = taskFromRequest(inbox.user, request)
         task.taskList = inbox
         taskRepository.save(task)
-        inbox.orderedIds = listOf(task.id) + inbox.orderedIds
+        taskOrder.prepend(task, inbox)
         if (task.dueDate != null) {
-            val schedule = lists[SCHEDULE]!!
-            schedule.orderedIds = listOf(task.id) + schedule.orderedIds
+            taskOrder.prependToSchedule(task)
         }
         logger.info("Created a task with ID {}", task.id)
         return task.view()
@@ -140,48 +125,36 @@ internal class TaskServiceImpl(
     @Transactional
     override fun createInitialTasks(tasksOwner: UserEntity, language: String) {
         val tasks = tasksFactory.createInitialTasks(tasksOwner, language)
-        val inbox = createTaskList(tasksOwner, INBOX, emptyList())
-        val closed = createTaskList(tasksOwner, CLOSED, emptyList())
+        val inbox = createTaskList(tasksOwner, INBOX)
+        val closed = createTaskList(tasksOwner, CLOSED)
+        createTaskList(tasksOwner, SCHEDULE)
         tasks[INBOX]!!.forEach { it.taskList = inbox }
         tasks[CLOSED]!!.forEach { it.taskList = closed }
-        val savedInboxTasks = taskRepository.saveAll(tasks[INBOX]!!)
-        val savedClosedTasks = taskRepository.saveAll(tasks[CLOSED]!!)
-        inbox.orderedIds = savedInboxTasks.mapNotNull { it.id }
-        closed.orderedIds = savedClosedTasks.mapNotNull { it.id }
-        taskListRepository.saveAll(listOf(inbox, closed))
-        val scheduledTaskIds = taskRepository
-            .findAllByUserAccountIdAndClosedFalseAndDueDateNotNullAndVisibleTrueOrderByDueDateAsc(tasksOwner.accountId)
-            .map { it.id }
-        createTaskList(tasksOwner, SCHEDULE, scheduledTaskIds)
+        taskOrder.prependAll(taskRepository.saveAll(tasks[INBOX]!!).toList(), inbox)
+        taskOrder.prependAll(taskRepository.saveAll(tasks[CLOSED]!!).toList(), closed)
+        taskOrder.prependAllToSchedule(tasks[INBOX]!!.filter { it.dueDate != null }.sortedBy { it.dueDate })
     }
 
     @Transactional
     override fun migrateTasks(srcUserAccountId: String, dstUserAccountId: String) {
         val dstUser = userRepository.findByAccountId(dstUserAccountId)!!
+        val srcUser = userRepository.findByAccountId(srcUserAccountId)!!
+
+        // The tasks go on top of the destination lists and schedule in their order
+        val srcTaskLists = taskListRepository.findAllByUserAccountId(srcUserAccountId)
+        val srcOrders = srcTaskLists.associate { it.id to taskRepository.findInOrder(it.id, Pageable.unpaged()).content }
+        val srcSchedule = taskRepository.findScheduleInOrder(srcUser.id, Pageable.unpaged())
 
         val tasks = taskRepository.findAllByUserAccountId(srcUserAccountId)
         tasks.forEach { it.user = dstUser }
         taskRepository.saveAll(tasks)
 
-        val srcTaskLists = taskListRepository.findAllByUserAccountId(srcUserAccountId)
-
-        srcTaskLists
-            .filter { EXCLUSIVE_TASK_LISTS.contains(it.type) }
-            .forEach { srcTaskList ->
-                val dstTaskList = findOrCreateTaskList(dstUser, srcTaskList.type)
-                srcTaskList.tasks.forEach(dstTaskList::prependTask)
-                srcTaskList.tasks.removeAll { true }
-                taskListRepository.save(dstTaskList)
-            }
-
-        srcTaskLists
-            .filter { INCLUSIVE_TASK_LISTS.contains(it.type) }
-            .forEach { srcTaskList ->
-                val dstTaskList = findOrCreateTaskList(dstUser, srcTaskList.type)
-                val existingTaskIds = dstTaskList.orderedIds.toHashSet()
-                dstTaskList.orderedIds = srcTaskList.orderedIds.filterNot(existingTaskIds::contains) + dstTaskList.orderedIds
-                taskListRepository.save(dstTaskList)
-            }
+        srcTaskLists.forEach { srcTaskList ->
+            val dstTaskList = findOrCreateTaskList(dstUser, srcTaskList.type)
+            tasks.filter { it.taskList?.id == srcTaskList.id }.forEach { it.taskList = dstTaskList }
+            taskOrder.prependAll(srcOrders[srcTaskList.id]!!, dstTaskList)
+        }
+        taskOrder.prependAllToSchedule(srcSchedule)
 
         taskListRepository.deleteByIdIn(srcTaskLists.map { it.id })
         userRepository.deleteByAccountId(srcUserAccountId)
@@ -189,8 +162,8 @@ internal class TaskServiceImpl(
 
     @Transactional
     override fun deleteTasksFully(userAccountId: String) {
-        taskListRepository.deleteByUserAccountId(userAccountId)
         taskRepository.deleteByUserAccountId(userAccountId)
+        taskListRepository.deleteByUserAccountId(userAccountId)
     }
 
     @Transactional
@@ -200,16 +173,12 @@ internal class TaskServiceImpl(
         if (request.dueDate != null) {
             task.dueDate = request.dueDate
         }
-        val userId = currentUser.getAccountId()
-        val taskList = taskListRepository.findByUserAccountIdAndType(userId, SCHEDULE)
-            ?: throw ResourceNotFoundException("Task list with type $SCHEDULE not found for user $userId")
-        taskList.orderedIds = request.taskIds
-        taskListRepository.save(taskList)
+        taskOrder.placeInSchedule(task, request.taskIds)
         return ScheduledTask.from(taskRepository.save(task)).view()
     }
 
     private fun findOrCreateTaskList(owner: UserEntity, taskListType: TaskListType) =
-        taskListRepository.findByUserAccountIdAndType(owner.accountId, taskListType) ?: taskListRepository.save(TaskListEntity(owner, taskListType, emptyList()))
+        taskListRepository.findByUserAccountIdAndType(owner.accountId, taskListType) ?: taskListRepository.save(TaskListEntity(owner, taskListType))
 
     private fun taskFromRequest(user: UserEntity, request: CreateTaskRequest): TaskEntity {
         val task = TaskEntity(user, request.name.trim())
@@ -235,6 +204,6 @@ internal class TaskServiceImpl(
         }
     }
 
-    private fun createTaskList(tasksOwner: UserEntity, taskListType: TaskListType, ids: List<Long>): TaskListEntity =
-        taskListRepository.save(TaskListEntity(tasksOwner, taskListType, ids))
+    private fun createTaskList(tasksOwner: UserEntity, taskListType: TaskListType): TaskListEntity =
+        taskListRepository.save(TaskListEntity(tasksOwner, taskListType))
 }

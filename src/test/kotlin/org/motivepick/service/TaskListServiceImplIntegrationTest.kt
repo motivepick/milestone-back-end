@@ -12,8 +12,10 @@ import org.motivepick.domain.entity.TaskListType.CLOSED
 import org.motivepick.domain.entity.TaskListType.INBOX
 import org.motivepick.domain.view.CreateTaskRequest
 import org.motivepick.repository.TaskListRepository
+import org.motivepick.repository.TaskRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.data.domain.Pageable
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
@@ -39,6 +41,9 @@ class TaskListServiceImplIntegrationTest {
 
     @Autowired
     private lateinit var taskListRepository: TaskListRepository
+
+    @Autowired
+    private lateinit var taskRepository: TaskRepository
 
     @Autowired
     private lateinit var taskListService: TaskListService
@@ -76,6 +81,7 @@ class TaskListServiceImplIntegrationTest {
         assertThat(orderedIds(CLOSED)).containsExactly(1002L, 1003L)
     }
 
-    private fun orderedIds(type: TaskListType) =
-        taskListRepository.findByUserAccountIdAndType("1234567890", type)!!.orderedIds
+    private fun orderedIds(type: TaskListType) = transactionTemplate.execute {
+        taskRepository.findInOrder(taskListRepository.findByUserAccountIdAndType("1234567890", type)!!.id, Pageable.unpaged()).content.map { it.id }
+    }!!
 }

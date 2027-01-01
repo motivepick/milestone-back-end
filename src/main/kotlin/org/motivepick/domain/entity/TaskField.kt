@@ -12,6 +12,8 @@ enum class TaskField(val valueOf: (TaskEntity) -> String?) {
     DUE_DATE({ it.dueDate?.atOffset(UTC)?.toString() }),
     // The ID of the list, the history gets its type
     LIST({ it.taskList?.id?.toString() }),
+    ORDER_KEY({ it.orderKey }),
+    SCHEDULE_ORDER_KEY({ it.scheduleOrderKey }),
     DELETED({ (!it.visible).toString() });
 
     companion object {

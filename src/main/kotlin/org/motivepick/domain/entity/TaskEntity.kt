@@ -43,6 +43,14 @@ class TaskEntity(
     @JoinColumn(name = "TASK_LIST_ID")
     var taskList: TaskListEntity? = null
 
+    // The place in the list, see OrderKeys
+    @Column(name = "ORDER_KEY")
+    var orderKey: String? = null
+
+    // The place in the schedule, which has the open tasks with a due date
+    @Column(name = "SCHEDULE_ORDER_KEY")
+    var scheduleOrderKey: String? = null
+
     @Column(nullable = false)
     override var changedSeq: Long = 0
 

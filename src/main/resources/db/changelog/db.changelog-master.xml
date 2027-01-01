@@ -16,5 +16,6 @@
     <include file="db/changelog/011.task_list_user_type_index.xml"/>
     <include file="db/changelog/012.change_seq.xml"/>
     <include file="db/changelog/013.sync_commands.xml"/>
+    <include file="db/changelog/014.order_keys.xml"/>
 
 </databaseChangeLog>

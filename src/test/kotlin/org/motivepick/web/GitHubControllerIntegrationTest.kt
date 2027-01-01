@@ -20,6 +20,7 @@ import org.motivepick.repository.UserRepository
 import org.motivepick.security.github.GitHubProfile
 import org.motivepick.security.github.GitHubTokenResponse
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.domain.Pageable
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpEntity
@@ -142,9 +143,9 @@ class GitHubControllerIntegrationTest {
             tasks.forEach { task -> assertThat(task.user.accountId, equalTo(NEW_USER_ACCOUNT_ID.toString())) }
         }
 
-        assertThat(taskListRepository.findByUserAccountIdAndType(NEW_USER_ACCOUNT_ID.toString(), TaskListType.INBOX)?.orderedIds, contains(1005L))
-        assertThat(taskListRepository.findByUserAccountIdAndType(NEW_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED)?.orderedIds, contains(1006L))
-        assertThat(taskListRepository.findByUserAccountIdAndType(NEW_USER_ACCOUNT_ID.toString(), TaskListType.SCHEDULE)?.orderedIds, contains(1005L))
+        assertThat(idsInOrder(NEW_USER_ACCOUNT_ID.toString(), TaskListType.INBOX), contains(1005L))
+        assertThat(idsInOrder(NEW_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED), contains(1006L))
+        assertThat(idsInOrder(NEW_USER_ACCOUNT_ID.toString(), TaskListType.SCHEDULE), contains(1005L))
     }
 
     @Test
@@ -170,10 +171,16 @@ class GitHubControllerIntegrationTest {
             tasks.forEach { task -> assertThat(task.user.accountId, equalTo(EXISTING_USER_ACCOUNT_ID.toString())) }
         }
 
-        assertThat(taskListRepository.findByUserAccountIdAndType(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.INBOX)?.orderedIds, contains(1005L, 1002L))
-        assertThat(taskListRepository.findByUserAccountIdAndType(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED)?.orderedIds, contains(1006L, 1003L))
-        assertThat(taskListRepository.findByUserAccountIdAndType(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.SCHEDULE)?.orderedIds, contains(1005L, 1002L))
+        assertThat(idsInOrder(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.INBOX), contains(1005L, 1002L))
+        assertThat(idsInOrder(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.CLOSED), contains(1006L, 1003L))
+        assertThat(idsInOrder(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.SCHEDULE), contains(1005L, 1002L))
     }
+
+    private fun idsInOrder(accountId: String, type: TaskListType): List<Long> = transactionTemplate.execute {
+        val user = userRepository.findByAccountId(accountId)!!
+        if (type == TaskListType.SCHEDULE) taskRepository.findScheduleInOrder(user.id, Pageable.unpaged()).map { it.id }
+        else taskRepository.findInOrder(taskListRepository.findByUserAccountIdAndType(accountId, type)!!.id, Pageable.unpaged()).content.map { it.id }
+    }!!
 
     private fun configureHttpClient(persistentAccountId: Int) {
         val fetchTokenUri: URI = UriComponentsBuilder.fromUriString("https://github.com/login/oauth/access_token")

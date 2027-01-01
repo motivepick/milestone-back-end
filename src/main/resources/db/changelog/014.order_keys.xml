@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!--
+        The order of the tasks as keys of the tasks (see OrderKeys) instead of TASK_LIST.ORDERED_TASK_IDS, so a move
+        changes one task, and two devices reordering do not overwrite each other. The keys compare byte by byte, hence
+        the collation "C". ORDERED_TASK_IDS stays for the old version running while the new one starts, a later
+        migration drops it.
+    -->
+    <changeSet id="202701012300" author="Sergey Yaskov">
+        <sql>
+            ALTER TABLE TASK ADD COLUMN ORDER_KEY VARCHAR(255) COLLATE "C";
+            ALTER TABLE TASK ADD COLUMN SCHEDULE_ORDER_KEY VARCHAR(255) COLLATE "C";
+        </sql>
+        <!-- The history keeps the changes of the keys too -->
+        <modifyDataType tableName="TASK_HISTORY" columnName="FIELD" newDataType="VARCHAR(32)"/>
+        <addDefaultValue tableName="TASK_LIST" columnName="ORDERED_TASK_IDS" defaultValueComputed="'[]'::jsonb"/>
+        <customChange class="org.motivepick.migration.OrderKeysMigration"/>
+        <createIndex tableName="TASK" indexName="IX__TASK__TASK_LIST_ID__ORDER_KEY">
+            <column name="TASK_LIST_ID"/>
+            <column name="ORDER_KEY"/>
+        </createIndex>
+        <!-- The clients that pull the changes get the keys -->
+        <sql>
+            UPDATE USER_ACCOUNT SET CHANGE_SEQ = CHANGE_SEQ + 1;
+            UPDATE TASK SET CHANGED_SEQ = (SELECT CHANGE_SEQ FROM USER_ACCOUNT WHERE USER_ACCOUNT.ID = TASK.USER_ID);
+        </sql>
+    </changeSet>
+</databaseChangeLog>
