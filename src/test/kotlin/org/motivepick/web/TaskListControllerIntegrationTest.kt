@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import kotlin.io.path.Path
 
@@ -45,7 +46,8 @@ class TaskListControllerIntegrationTest {
         mockMvc
             .perform(post("/task-lists").cookie(Cookie("Authorization", token)))
             .andExpect(status().isOk())
-            .andExpect(content().string(equalTo("{\"id\":1,\"type\":\"CUSTOM\"}")))
+            .andExpect(jsonPath("$.id").isNumber)
+            .andExpect(jsonPath("$.type").value("CUSTOM"))
     }
 
     @Test

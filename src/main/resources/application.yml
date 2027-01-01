@@ -35,7 +35,7 @@ azure.openai:
   endpoint: ''
   deploymentOrModelId: ''
 
-authentication.success.url.mobile: 'motive://'
+authentication.success.url.mobile: 'motive://login?token='
 cookie.secure: false
 
 springdoc.packagesToScan: 'org.motivepick'

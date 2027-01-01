@@ -15,7 +15,6 @@ spring.liquibase.drop-first: true
 oauth.redirect.base.url: https://localhost/api
 
 authentication.success.url.web: http://test
-authentication.success.url.mobile: test://
 logout.success.url: http://localhost:3000/login
 cookie.domain: localhost
 
