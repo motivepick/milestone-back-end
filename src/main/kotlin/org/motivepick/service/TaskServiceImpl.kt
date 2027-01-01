@@ -9,6 +9,7 @@ import org.motivepick.domain.model.ScheduledTask
 import org.motivepick.domain.view.*
 import org.motivepick.exception.ClientErrorException
 import org.motivepick.exception.ResourceNotFoundException
+import org.motivepick.extensions.CurrentUserExtensions.checkOwns
 import org.motivepick.extensions.CurrentUserExtensions.owns
 import org.motivepick.extensions.ListExtensions.withPageable
 import org.motivepick.extensions.ScheduledTaskExtensions.view
@@ -169,7 +170,7 @@ internal class TaskServiceImpl(
     @Transactional
     override fun rescheduleTask(taskId: Long, request: RescheduleTaskRequest): ScheduledTaskView {
         userRepository.lockByAccountId(currentUser.getAccountId())
-        val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: throw ResourceNotFoundException("Task with ID $taskId not found")
+        val task = currentUser.checkOwns(taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: throw ResourceNotFoundException("Task with ID $taskId not found"))
         if (request.dueDate != null) {
             task.dueDate = request.dueDate
         }

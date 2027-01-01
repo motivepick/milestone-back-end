@@ -10,6 +10,7 @@ import liquibase.database.jvm.JdbcConnection
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.motivepick.domain.entity.TaskListType
 import org.motivepick.domain.entity.TaskListType.*
 import org.motivepick.domain.view.CreateTaskRequest
@@ -17,6 +18,7 @@ import org.motivepick.domain.view.MoveTaskRequest
 import org.motivepick.domain.view.RescheduleTaskRequest
 import org.motivepick.domain.view.UpdateTaskRequest
 import org.motivepick.migration.OrderKeysMigration
+import org.motivepick.security.UserNotAuthorizedException
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
@@ -152,6 +154,18 @@ class TaskOrderIntegrationTest {
         move(1002, INBOX, INBOX, 1)
 
         assertThat(ids(INBOX), equalTo(listOf(b, 1002L, a)))
+    }
+
+    @Test
+    fun `should not let a user move, close, reopen or reschedule a task of another user`() {
+        val before = jdbc.queryForList("SELECT * FROM TASK ORDER BY ID")
+
+        assertThrows<UserNotAuthorizedException> { move(1004, INBOX, CLOSED, 0) }
+        assertThrows<UserNotAuthorizedException> { taskController.close(1005) }
+        assertThrows<UserNotAuthorizedException> { taskController.reopen(1006) }
+        assertThrows<UserNotAuthorizedException> { scheduleController.reschedule(1005, RescheduleTaskRequest().also { it.taskIds = listOf(1005) }) }
+
+        assertThat(jdbc.queryForList("SELECT * FROM TASK ORDER BY ID"), equalTo(before))
     }
 
     @Test

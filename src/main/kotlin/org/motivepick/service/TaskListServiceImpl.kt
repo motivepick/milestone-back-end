@@ -6,6 +6,7 @@ import org.motivepick.domain.entity.TaskListType.*
 import org.motivepick.domain.model.TaskList
 import org.motivepick.domain.view.TaskView
 import org.motivepick.exception.ResourceNotFoundException
+import org.motivepick.extensions.CurrentUserExtensions.checkOwns
 import org.motivepick.extensions.TaskEntityExtensions.view
 import org.motivepick.extensions.TaskListEntityExtensions.model
 import org.motivepick.repository.TaskListRepository
@@ -44,7 +45,7 @@ internal class TaskListServiceImpl(
     @Transactional
     override fun moveTask(sourceListId: TaskListType, taskId: Long, destinationListId: TaskListType, destinationIndex: Int): TaskView {
         lockCurrentUser()
-        val task = taskRepository.findByIdOrNull(taskId) ?: throw ResourceNotFoundException("Task with ID $taskId not found")
+        val task = currentUser.checkOwns(taskRepository.findByIdOrNull(taskId) ?: throw ResourceNotFoundException("Task with ID $taskId not found"))
         taskOrder.place(task, findTaskLists(destinationListId)[destinationListId]!!, destinationIndex)
         return task.view()
     }
@@ -53,6 +54,7 @@ internal class TaskListServiceImpl(
     override fun closeTask(taskId: Long): Optional<TaskView> {
         lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
+        currentUser.checkOwns(task)
         // Leaves the schedule, which has the tasks of the inbox only
         taskOrder.prepend(task, findTaskLists(CLOSED)[CLOSED]!!)
         task.closed = true
@@ -65,6 +67,7 @@ internal class TaskListServiceImpl(
     override fun reopenTask(taskId: Long): Optional<TaskView> {
         lockCurrentUser()
         val task = taskRepository.findByIdAndVisibleTrue(taskId).getOrNull() ?: return empty()
+        currentUser.checkOwns(task)
         taskOrder.prepend(task, findTaskLists(INBOX)[INBOX]!!)
         task.closed = false
         task.created = LocalDateTime.now()
