@@ -1,17 +1,28 @@
 package org.motivepick.web
 
 import org.motivepick.domain.view.SyncView
+import org.motivepick.service.SyncEvents
 import org.motivepick.service.SyncService
+import org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE
 import org.springframework.http.ResponseEntity
+import org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE
 import org.springframework.http.ResponseEntity.ok
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
 @RestController
-internal class SyncController(private val syncService: SyncService) {
+internal class SyncController(private val syncService: SyncService, private val syncEvents: SyncEvents) {
 
     @GetMapping("/sync")
     fun sync(@RequestParam("since", defaultValue = "0") since: Long): ResponseEntity<SyncView> =
         ok(syncService.findChangesSince(since))
+
+    // The number of the user's last change now and after each commit, so the client knows when to pull
+    @GetMapping("/sync/events", produces = [TEXT_EVENT_STREAM_VALUE])
+    fun events(): SseEmitter {
+        val userId = syncService.findCurrentUserId()
+        return syncEvents.subscribe(userId) { syncService.findChangeSeq(userId) }
+    }
 }

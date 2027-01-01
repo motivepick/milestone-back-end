@@ -35,6 +35,13 @@ class SyncService(
         return SyncView(seq, full, tasks.map { it.synced() }, lists.map { it.synced() })
     }
 
+    @Transactional(readOnly = true)
+    fun findCurrentUserId(): Long =
+        userRepository.findByAccountId(currentUser.getAccountId())?.id ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
+
+    @Transactional(readOnly = true)
+    fun findChangeSeq(userId: Long): Long = userRepository.findChangeSeq(userId)
+
     private fun TaskEntity.synced() = SyncedTaskView(
         id,
         name,
