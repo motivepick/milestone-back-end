@@ -9,10 +9,6 @@ github:
   clientId: Ov23liyzNkFyK7z81NLq
   clientSecret: secret
 
-vk:
-  clientId: 6752973
-  clientSecret: OIS0gHh6SiYYfx9MEhJk
-
 azure.openai:
   apiKey: ${AZURE_OPENAI_API_KEY}
   endpoint: ${AZURE_OPENAI_ENDPOINT}

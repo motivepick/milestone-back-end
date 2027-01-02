@@ -24,8 +24,6 @@ internal class SecurityConfig {
             "/actuator/health",
             "/oauth2/authorization/github",
             "/oauth2/authorization/github/callback",
-            "/oauth2/authorization/vk",
-            "/oauth2/authorization/vk/callback",
             "/temporary/login",
             "/cli/token",
             "/error",

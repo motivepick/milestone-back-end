@@ -1,7 +1,7 @@
 package org.motivepick.security
 
 /**
- * Represents a profile retrieved from an OAuth2 provider like GitHub or VK.
+ * Represents a profile retrieved from an OAuth2 provider like GitHub.
  */
 class OAuth2Profile(val id: String, val name: String) {
 

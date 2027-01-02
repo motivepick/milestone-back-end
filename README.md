@@ -116,7 +116,6 @@ configured:
 2. `SPRING_DATASOURCE_USERNAME`
 3. `JWT_TOKEN_SIGNING_KEY`, at least 64 random bytes in Base64, e.g. from `openssl rand -base64 64`. Changing it logs out everyone
 4. `GITHUB_CLIENT_SECRET`
-5. `VK_CLIENT_SECRET`
 
 And "Connection strings" has the next entry properly configured: `milestone`.
 

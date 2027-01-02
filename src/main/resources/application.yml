@@ -26,12 +26,6 @@ github:
   accessTokenUri: https://github.com/login/oauth/access_token
   userInfoUri: https://api.github.com/user
 
-vk:
-  userAuthorizationUri: https://oauth.vk.com/authorize
-  accessTokenUri: https://oauth.vk.com/access_token
-  userInfoUri: https://api.vk.com/method/users.get
-  apiVersion: 5.87
-
 azure.openai:
   apiKey: ''
   endpoint: ''
