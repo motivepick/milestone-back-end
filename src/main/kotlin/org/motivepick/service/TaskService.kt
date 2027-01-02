@@ -18,6 +18,8 @@ interface TaskService {
 
     fun createTask(request: CreateTaskRequest): TaskView
 
+    fun createTaskFor(accountId: String, request: CreateTaskRequest): TaskView
+
     fun createInitialTasks(tasksOwner: UserEntity, language: String)
 
     fun migrateTasks(srcUserAccountId: String, dstUserAccountId: String)

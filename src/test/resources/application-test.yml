@@ -13,6 +13,8 @@ authentication.success.url.web: http://test
 logout.success.url: http://localhost:3000/login
 cookie.domain: localhost
 
+feedback.recipient.account-id: 1234567890
+
 github:
   clientId: testClientId
   clientSecret: testClientSecret

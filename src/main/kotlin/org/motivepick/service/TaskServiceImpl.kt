@@ -108,9 +108,12 @@ internal class TaskServiceImpl(
     }
 
     @Transactional
-    override fun createTask(request: CreateTaskRequest): TaskView {
-        userRepository.lockByAccountId(currentUser.getAccountId())
-        val inbox = taskListRepository.findByUserAccountIdAndType(currentUser.getAccountId(), INBOX)
+    override fun createTask(request: CreateTaskRequest): TaskView = createTaskFor(currentUser.getAccountId(), request)
+
+    @Transactional
+    override fun createTaskFor(accountId: String, request: CreateTaskRequest): TaskView {
+        userRepository.lockByAccountId(accountId)
+        val inbox = taskListRepository.findByUserAccountIdAndType(accountId, INBOX)
             ?: throw ResourceNotFoundException("User does not exist, it was deleted or blocked")
         val task = taskFromRequest(inbox.user, request)
         taskOrder.prepend(task, inbox)
