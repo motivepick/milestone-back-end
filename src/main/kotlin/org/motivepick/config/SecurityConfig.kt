@@ -1,5 +1,6 @@
 package org.motivepick.config
 
+import org.motivepick.security.AccessTokenService
 import org.motivepick.security.JwtTokenAuthenticationProcessingFilter
 import org.motivepick.security.JwtTokenService
 import org.motivepick.service.UserService
@@ -38,6 +39,9 @@ internal class SecurityConfig {
     private lateinit var jwtTokenService: JwtTokenService
 
     @Autowired
+    private lateinit var accessTokenService: AccessTokenService
+
+    @Autowired
     private lateinit var userService: UserService
 
     @Autowired
@@ -61,7 +65,7 @@ internal class SecurityConfig {
             it.disable()
         }
         .logout {
-            it.addLogoutHandler(CustomLogoutHandler(jwtTokenService, userService, cookieFactory))
+            it.addLogoutHandler(CustomLogoutHandler(jwtTokenService, accessTokenService, userService, cookieFactory))
                 .logoutSuccessUrl(config.logoutSuccessUrl)
         }
         .build()
@@ -69,6 +73,6 @@ internal class SecurityConfig {
     private fun jwtTokenAuthenticationProcessingFilter(): JwtTokenAuthenticationProcessingFilter {
         val anonymousMatcher = OrRequestMatcher(ANONYMOUS_URIS.map { PathPatternRequestMatcher.withDefaults().matcher(it) })
         val requestMatcher = RequestMatcher { !anonymousMatcher.matches(it) }
-        return JwtTokenAuthenticationProcessingFilter(requestMatcher, jwtTokenService)
+        return JwtTokenAuthenticationProcessingFilter(requestMatcher, jwtTokenService, accessTokenService)
     }
 }

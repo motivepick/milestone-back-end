@@ -1,7 +1,5 @@
 package org.motivepick.security
 
-import io.jsonwebtoken.Claims
-import io.jsonwebtoken.Jws
 import io.jsonwebtoken.JwtException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -20,29 +18,27 @@ const val JWT_TOKEN_COOKIE = "Authorization"
 const val AUTHENTICATION_SCHEME = "Bearer"
 
 class JwtTokenAuthenticationProcessingFilter(matcher: RequestMatcher,
-        private val tokenService: JwtTokenService) : AbstractAuthenticationProcessingFilter(matcher) {
+        private val tokenService: JwtTokenService, private val accessTokenService: AccessTokenService) : AbstractAuthenticationProcessingFilter(matcher) {
 
     override fun attemptAuthentication(request: HttpServletRequest, response: HttpServletResponse): Authentication {
         val token = tokenService.lookupToken(request)
         return if (token.isBlank()) {
             throw BadCredentialsException("There is no JWT token in the request")
         } else {
-            val claims: Jws<Claims>
-            try {
-                claims = tokenService.extractClaims(token)
+            val accessToken = try {
+                accessTokenService.authenticate(token)
             } catch (e: JwtException) {
                 throw AuthenticationServiceException("Incorrect JWT token", e)
             }
-            val subject = claims.payload.subject
-            val scopes = claims.payload.get("scopes", List::class.java)
-            val authorities = scopes.map { SimpleGrantedAuthority(it as String) }
+            val authorities = listOf(SimpleGrantedAuthority("ROLE_USER"))
             val user = User
                 .builder()
-                .username(subject)
+                .username(accessToken.accountId)
                 .password("")
                 .authorities(authorities)
                 .build()
-            UsernamePasswordAuthenticationToken(user, null, authorities)
+            // The ID of the token, so that the user sees which of the logins is this device
+            UsernamePasswordAuthenticationToken(user, null, authorities).also { it.details = accessToken.tokenId }
         }
     }
 

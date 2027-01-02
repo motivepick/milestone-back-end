@@ -1,8 +1,7 @@
 package org.motivepick.config
 
-import io.jsonwebtoken.Claims
-import io.jsonwebtoken.Jws
 import io.jsonwebtoken.JwtException
+import org.motivepick.security.AccessTokenService
 import org.motivepick.security.JWT_TOKEN_COOKIE
 import org.motivepick.security.JwtTokenService
 import org.motivepick.service.UserService
@@ -15,9 +14,10 @@ import jakarta.servlet.http.HttpServletResponse
 
 /**
  * Spring-provided logout handler that suppose to delete cookie does not delete them, so using custom one.
- * Also, the custom logout handler deletes temporary user with tasks on logout.
+ * Also, the custom logout handler revokes the token and deletes temporary user with tasks on logout.
  */
-internal class CustomLogoutHandler(private val tokenService: JwtTokenService, private val userService: UserService,
+internal class CustomLogoutHandler(private val tokenService: JwtTokenService, private val accessTokenService: AccessTokenService,
+        private val userService: UserService,
         private val cookieFactory: CookieFactory) : LogoutHandler {
 
     private val logger: Logger = LoggerFactory.getLogger(CustomLogoutHandler::class.java)
@@ -28,9 +28,9 @@ internal class CustomLogoutHandler(private val tokenService: JwtTokenService, pr
             if (token.isBlank()) {
                 logger.warn("Cannot delete temporary user since cannot find the JWT token, the user will not be deleted")
             } else {
-                val claims: Jws<Claims> = tokenService.extractClaims(token)
-                val accountId = claims.payload.subject
-                userService.deleteTemporaryUserWithTasks(accountId)
+                val accessToken = accessTokenService.authenticate(token)
+                accessToken.tokenId?.let { accessTokenService.revoke(accessToken.accountId, it) }
+                userService.deleteTemporaryUserWithTasks(accessToken.accountId)
             }
         } catch (e: JwtException) {
             logger.warn("Cannot delete temporary user since the JWT token is incorrect, the user will not be deleted", e)

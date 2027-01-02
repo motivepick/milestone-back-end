@@ -20,4 +20,7 @@ class CurrentUser {
         }
         throw UsernameNotFoundException("Authentication is absent or has unexpected type")
     }
+
+    /** Null for a token from before the logins were kept, see [AccessTokenService]. */
+    fun getTokenId(): String? = SecurityContextHolder.getContext().authentication?.details as? String
 }

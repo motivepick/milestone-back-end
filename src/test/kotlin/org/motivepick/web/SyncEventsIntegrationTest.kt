@@ -10,7 +10,8 @@ import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
-import org.motivepick.security.JwtTokenService
+import org.motivepick.domain.entity.TokenClient.WEB
+import org.motivepick.security.AccessTokenService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
@@ -46,7 +47,7 @@ class SyncEventsIntegrationTest {
     private var port = 0
 
     @Autowired
-    private lateinit var jwtTokenService: JwtTokenService
+    private lateinit var accessTokenService: AccessTokenService
 
     private val http = HttpClient.newHttpClient()
 
@@ -86,7 +87,7 @@ class SyncEventsIntegrationTest {
     }
 
     private fun request(accountId: String, path: String): HttpRequest.Builder {
-        val cookie = URLEncoder.encode("Bearer ${jwtTokenService.createAccessJwtToken(accountId)}", Charsets.UTF_8)
+        val cookie = URLEncoder.encode("Bearer ${accessTokenService.issue(accountId, WEB, null)}", Charsets.UTF_8)
         return HttpRequest.newBuilder(URI("http://localhost:$port$path")).header("Cookie", "Authorization=$cookie")
     }
 }

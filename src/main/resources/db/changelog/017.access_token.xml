@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- Every login has a row here, so that a user sees where they are logged in and can log out any of them -->
+    <changeSet id="202701021700" author="Sergey Yaskov">
+        <createTable tableName="ACCESS_TOKEN">
+            <column name="ID" autoIncrement="true" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="PK__ID__ACCESS_TOKEN"/>
+            </column>
+            <column name="USER_ID" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="FK__ACCESS_TOKEN__USER_ID__USER_ACCOUNT__ID"
+                             references="USER_ACCOUNT(ID)" deleteCascade="true"/>
+            </column>
+            <column name="TOKEN_ID" type="VARCHAR(36)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="UQ__ACCESS_TOKEN__TOKEN_ID"/>
+            </column>
+            <column name="CLIENT" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DEVICE" type="VARCHAR(255)"/>
+            <column name="CREATED" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="LAST_USED" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex indexName="IDX__ACCESS_TOKEN__USER_ID" tableName="ACCESS_TOKEN">
+            <column name="USER_ID"/>
+        </createIndex>
+
+        <!-- The tokens from before this table have no row, logging out everywhere revokes them all at once -->
+        <addColumn tableName="USER_ACCOUNT">
+            <column name="OLD_TOKENS_REVOKED" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

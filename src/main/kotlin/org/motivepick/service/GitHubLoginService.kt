@@ -4,6 +4,7 @@ import org.motivepick.config.CookieFactory
 import org.motivepick.config.GitHubConfig
 import org.motivepick.config.ServerConfig
 import org.motivepick.repository.LoginStateRepository
+import org.motivepick.security.AccessTokenService
 import org.motivepick.security.JwtTokenService
 import org.motivepick.security.github.GitHubClient
 import org.motivepick.security.github.GitHubTokenResponse
@@ -17,5 +18,6 @@ internal class GitHubLoginService(
     cookieFactory: CookieFactory,
     loginStateRepository: LoginStateRepository,
     userService: UserService,
-    tokenService: JwtTokenService
-) : AbstractOauth2LoginService<GitHubTokenResponse>(config, tokenGenerator, serverConfig, cookieFactory, loginStateRepository, userService, tokenService)
+    tokenService: JwtTokenService,
+    accessTokenService: AccessTokenService
+) : AbstractOauth2LoginService<GitHubTokenResponse>(config, tokenGenerator, serverConfig, cookieFactory, loginStateRepository, userService, tokenService, accessTokenService)

@@ -15,6 +15,9 @@ import org.springframework.web.util.UriComponentsBuilder
 import java.util.*
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.motivepick.domain.entity.TokenClient.IOS
+import org.motivepick.domain.entity.TokenClient.WEB
+import org.motivepick.security.AccessTokenService
 import org.motivepick.security.JwtTokenService
 
 private val CLI_PORTS = 1024..65535
@@ -26,7 +29,8 @@ internal abstract class AbstractOauth2LoginService<T>(
     private val cookieFactory: CookieFactory,
     private val loginStateRepository: LoginStateRepository,
     private val userService: UserService,
-    private val tokenService: JwtTokenService
+    private val tokenService: JwtTokenService,
+    private val accessTokenService: AccessTokenService
 ) : Oauth2LoginService {
 
     @Transactional
@@ -60,28 +64,27 @@ internal abstract class AbstractOauth2LoginService<T>(
         val oAuth2Profile = oauth2Client.fetchUserProfile(code, redirectUrl)
         val currentAccountId = extractCurrentAccountId(request)
         userService.createUserWithTasksIfNotExists(currentAccountId, oAuth2Profile, locale.language)
-        val jwtToken = tokenService.createAccessJwtToken(oAuth2Profile.id)
-
+        val device = request.getHeader("User-Agent")
         val cliPort = state.cliPort
         if (cliPort != null) {
             // Only to the device itself, the tool changes the code for the token, so the token stays out of the browser history
             response.sendRedirect("http://127.0.0.1:$cliPort/callback?code=" + tokenService.createLoginCode(oAuth2Profile.id))
         } else if (state.mobile) {
-            response.sendRedirect(serverConfig.authenticationSuccessUrlMobile + jwtToken)
+            response.sendRedirect(serverConfig.authenticationSuccessUrlMobile + accessTokenService.issue(oAuth2Profile.id, IOS, device))
         } else {
-            response.addCookie(cookieFactory.cookie(jwtToken))
+            response.addCookie(cookieFactory.cookie(accessTokenService.issue(oAuth2Profile.id, WEB, device)))
             response.sendRedirect(serverConfig.authenticationSuccessUrlWeb)
         }
 
         loginStateRepository.deleteByStateUuid(stateUuid)
     }
 
-    // An incorrect token, e.g. signed with an old key, is no one, the user logs in as if there were no token
+    // An incorrect token, e.g. signed with an old key or revoked, is no one, the user logs in as if there were no token
     private fun extractCurrentAccountId(request: HttpServletRequest): String {
         val token = tokenService.lookupToken(request)
         if (token.isBlank()) return ""
         return try {
-            tokenService.extractClaims(token).payload.subject ?: ""
+            accessTokenService.authenticate(token).accountId
         } catch (e: JwtException) {
             ""
         }

@@ -31,9 +31,11 @@ class JwtTokenService(
     // Lazy, so that the tests of the other methods need no key. A key shorter than 512 bits fails here
     private val signingKey: SecretKey by lazy { Keys.hmacShaKeyFor(Decoders.BASE64.decode(tokenSigningKey)) }
 
-    fun createAccessJwtToken(accountId: String): String =
+    /** Use [AccessTokenService.issue], so that the token can be revoked. */
+    fun createAccessJwtToken(accountId: String, tokenId: String): String =
         Jwts.builder()
             .subject(accountId)
+            .id(tokenId)
             .claim("scopes", listOf("ROLE_USER"))
             .issuer(tokenIssuer)
             .issuedAt(Date())

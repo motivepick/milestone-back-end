@@ -12,6 +12,7 @@ import jakarta.persistence.EntityListeners
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.*
 import org.junit.jupiter.api.Test
+import org.motivepick.domain.entity.AccessTokenEntity
 import org.motivepick.domain.entity.ChangeStamper
 import org.motivepick.domain.entity.Synced
 import org.motivepick.domain.entity.TaskListType.*
@@ -170,6 +171,8 @@ class SyncControllerIntegrationTest {
         val entitiesOfUsers = entityManagerFactory.metamodel.entities
             .map { it.javaType }
             .filter { type -> entityManagerFactory.metamodel.entity(type).attributes.any { it.name == "user" } }
+            // The logins are read from the back end every time, the devices do not keep them
+            .filter { it != AccessTokenEntity::class.java }
 
         assertThat(entitiesOfUsers, not(empty()))
         entitiesOfUsers.forEach {
