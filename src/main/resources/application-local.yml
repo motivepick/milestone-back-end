@@ -24,4 +24,4 @@ cookie.domain: localhost
 
 jwt.token:
   issuer: http://localhost:8080
-  signing.key: someVerySecureKey
+  signing.key: A7sHL9XHgDZNJMqHvwRa3OWV+rX7dfO6LIpg1rIkltScA5Y7HSX+s11pEuhfu0uRLXGSB/qBqwxv1xyT2pOH9w==

@@ -2,6 +2,7 @@ package org.motivepick.config
 
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.Jws
+import io.jsonwebtoken.JwtException
 import org.motivepick.security.JWT_TOKEN_COOKIE
 import org.motivepick.security.JwtTokenService
 import org.motivepick.service.UserService
@@ -28,9 +29,11 @@ internal class CustomLogoutHandler(private val tokenService: JwtTokenService, pr
                 logger.warn("Cannot delete temporary user since cannot find the JWT token, the user will not be deleted")
             } else {
                 val claims: Jws<Claims> = tokenService.extractClaims(token)
-                val accountId = claims.body.subject
+                val accountId = claims.payload.subject
                 userService.deleteTemporaryUserWithTasks(accountId)
             }
+        } catch (e: JwtException) {
+            logger.warn("Cannot delete temporary user since the JWT token is incorrect, the user will not be deleted", e)
         } finally {
             response.addCookie(cookieFactory.cookie(JWT_TOKEN_COOKIE, 0))
         }

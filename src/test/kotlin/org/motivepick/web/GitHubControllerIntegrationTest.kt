@@ -176,6 +176,22 @@ class GitHubControllerIntegrationTest {
         assertThat(idsInOrder(EXISTING_USER_ACCOUNT_ID.toString(), TaskListType.SCHEDULE), contains(1005L, 1002L))
     }
 
+    @Test
+    fun `should log in though the browser keeps a token signed with another key`() {
+        configureHttpClient(EXISTING_USER_ACCOUNT_ID)
+
+        val state = Base64.getEncoder().encodeToString(STATE_UUID.toByteArray())
+        val requestBuilder = get("/oauth2/authorization/github/callback")
+            .cookie(Cookie("Authorization", Path("token.signed-with-old-key.txt").readTextFromResource()))
+            .param("code", GITHUB_TEMPORARY_CODE)
+            .param("state", state)
+        mockMvc
+            .perform(requestBuilder)
+            .andExpect(status().isFound())
+
+        assertThat(userRepository.findByAccountId(TEMPORARY_USER_ACCOUNT_ID), notNullValue())
+    }
+
     private fun idsInOrder(accountId: String, type: TaskListType): List<Long> = transactionTemplate.execute {
         val user = userRepository.findByAccountId(accountId)!!
         if (type == TaskListType.SCHEDULE) taskRepository.findScheduleInOrder(user.id, Pageable.unpaged()).map { it.id }

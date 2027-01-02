@@ -2,7 +2,7 @@ package org.motivepick.security
 
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.Jws
-import io.jsonwebtoken.MalformedJwtException
+import io.jsonwebtoken.JwtException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -30,11 +30,11 @@ class JwtTokenAuthenticationProcessingFilter(matcher: RequestMatcher,
             val claims: Jws<Claims>
             try {
                 claims = tokenService.extractClaims(token)
-            } catch (e: MalformedJwtException) {
-                throw AuthenticationServiceException("Incorrect JWT token")
+            } catch (e: JwtException) {
+                throw AuthenticationServiceException("Incorrect JWT token", e)
             }
-            val subject = claims.body.subject
-            val scopes = claims.body.get("scopes", List::class.java)
+            val subject = claims.payload.subject
+            val scopes = claims.payload.get("scopes", List::class.java)
             val authorities = scopes.map { SimpleGrantedAuthority(it as String) }
             val user = User
                 .builder()

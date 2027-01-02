@@ -3,14 +3,14 @@ package org.motivepick.security
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.Jws
 import io.jsonwebtoken.Jwts
-import io.jsonwebtoken.SignatureAlgorithm
+import io.jsonwebtoken.io.Decoders
+import io.jsonwebtoken.security.Keys
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.net.URLDecoder.decode
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.util.*
+import javax.crypto.SecretKey
 
 @Component
 class JwtTokenService(
@@ -22,19 +22,19 @@ class JwtTokenService(
 ) {
     private val jwtTokenRegex = "$AUTHENTICATION_SCHEME\\s+(?<token>.*)".toRegex()
 
-    fun createAccessJwtToken(accountId: String): String {
-        val claims = Jwts.claims().setSubject(accountId)
-        claims["scopes"] = arrayOf("ROLE_USER")
+    // Lazy, so that the tests of the other methods need no key. A key shorter than 512 bits fails here
+    private val signingKey: SecretKey by lazy { Keys.hmacShaKeyFor(Decoders.BASE64.decode(tokenSigningKey)) }
 
-        return Jwts.builder()
-            .setClaims(claims)
-            .setIssuer(tokenIssuer)
-            .setIssuedAt(Date.from(LocalDateTime.now().toInstant(ZoneOffset.UTC)))
-            .signWith(SignatureAlgorithm.HS512, tokenSigningKey)
+    fun createAccessJwtToken(accountId: String): String =
+        Jwts.builder()
+            .subject(accountId)
+            .claim("scopes", listOf("ROLE_USER"))
+            .issuer(tokenIssuer)
+            .issuedAt(Date())
+            .signWith(signingKey, Jwts.SIG.HS512)
             .compact()
-    }
 
-    fun extractClaims(token: String): Jws<Claims> = Jwts.parser().setSigningKey(tokenSigningKey).parseClaimsJws(token)
+    fun extractClaims(token: String): Jws<Claims> = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token)
 
     fun lookupToken(request: HttpServletRequest): String {
         val value = decode(request.cookies?.find { it.name == JWT_TOKEN_COOKIE }?.value ?: "", Charsets.UTF_8)

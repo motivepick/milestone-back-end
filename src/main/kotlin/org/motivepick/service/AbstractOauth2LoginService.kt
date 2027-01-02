@@ -1,5 +1,6 @@
 package org.motivepick.service
 
+import io.jsonwebtoken.JwtException
 import org.motivepick.config.CookieFactory
 import org.motivepick.config.Oauth2Config
 import org.motivepick.config.ServerConfig
@@ -66,13 +67,15 @@ internal abstract class AbstractOauth2LoginService<T>(
         loginStateRepository.deleteByStateUuid(stateUuid)
     }
 
+    // An incorrect token, e.g. signed with an old key, is no one, the user logs in as if there were no token
     private fun extractCurrentAccountId(request: HttpServletRequest): String {
         val token = tokenService.lookupToken(request)
-        if (token.isNotBlank()) {
-            val claims = tokenService.extractClaims(token)
-            return claims.body.subject ?: ""
+        if (token.isBlank()) return ""
+        return try {
+            tokenService.extractClaims(token).payload.subject ?: ""
+        } catch (e: JwtException) {
+            ""
         }
-        return ""
     }
 
     /**

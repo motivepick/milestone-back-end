@@ -23,4 +23,4 @@ github:
 
 jwt.token:
   issuer: http://localhost:8080
-  signing.key: someVerySecureKey
+  signing.key: YT5Kr2XdLnJy36ChdyKCCTap61IPfNwylu7vwb3Lr5EI6z1B+K1PidH07tWjfyAd4hprO/81mfWgAqYFTJlOIQ==
