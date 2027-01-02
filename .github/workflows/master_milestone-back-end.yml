@@ -7,6 +7,8 @@ on:
   push:
     branches:
       - master
+  # Builds and tests a pull request, e.g. of Dependabot, without deploying it
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -34,6 +36,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: build
+    if: github.event_name != 'pull_request'
+    # One deploy at a time in the order of the pushes, so a slow older build does not overwrite a newer one
+    concurrency:
+      group: production
+      cancel-in-progress: false
     environment:
       name: 'production'
       url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
