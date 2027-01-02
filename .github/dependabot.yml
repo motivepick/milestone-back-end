@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Newer jjwt rejects the current signing key as too short, so upgrading it would log out everyone, see pom.xml
+      - dependency-name: io.jsonwebtoken:jjwt
     groups:
       maven:
         patterns: [ "*" ]
