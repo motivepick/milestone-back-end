@@ -27,6 +27,7 @@ internal class SecurityConfig {
             "/oauth2/authorization/vk",
             "/oauth2/authorization/vk/callback",
             "/temporary/login",
+            "/cli/token",
             "/error",
             "/error/**",
             "/swagger-ui/**",

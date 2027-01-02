@@ -18,5 +18,6 @@
     <include file="db/changelog/013.sync_commands.xml"/>
     <include file="db/changelog/014.order_keys.xml"/>
     <include file="db/changelog/015.drop_ordered_task_ids.xml"/>
+    <include file="db/changelog/016.login_state_cli_port.xml"/>
 
 </databaseChangeLog>

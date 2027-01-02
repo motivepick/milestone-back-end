@@ -9,7 +9,10 @@ class LoginStateEntity(
     var stateUuid: String,
 
     @Column(nullable = false)
-    var mobile: Boolean
+    var mobile: Boolean,
+
+    @Column
+    var cliPort: Int? = null
 ) : AbstractEntity() {
 
     constructor() : this("", false)

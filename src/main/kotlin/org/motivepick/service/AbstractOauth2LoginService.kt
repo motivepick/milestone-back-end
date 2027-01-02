@@ -8,12 +8,16 @@ import org.motivepick.domain.entity.LoginStateEntity
 import org.motivepick.repository.LoginStateRepository
 import org.motivepick.security.AbstractOauth2Client
 import org.springframework.security.authentication.AuthenticationServiceException
+import org.springframework.http.HttpStatus.BAD_REQUEST
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.util.UriComponentsBuilder
 import java.util.*
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.motivepick.security.JwtTokenService
+
+private val CLI_PORTS = 1024..65535
 
 internal abstract class AbstractOauth2LoginService<T>(
     private val config: Oauth2Config,
@@ -30,7 +34,8 @@ internal abstract class AbstractOauth2LoginService<T>(
         val uuid = UUID.randomUUID().toString()
         val state = Base64.getEncoder().encodeToString(uuid.toByteArray())
         val mobile = request.getParameter("mobile") != null
-        loginStateRepository.save(LoginStateEntity(uuid, mobile))
+        val cliPort = request.getParameter("cli")?.let { it.toIntOrNull()?.takeIf { port -> port in CLI_PORTS } ?: throw ResponseStatusException(BAD_REQUEST, "Incorrect port $it") }
+        loginStateRepository.save(LoginStateEntity(uuid, mobile, cliPort))
 
         val redirectUrl = redirectUri(request) + "/callback"
 
@@ -57,7 +62,11 @@ internal abstract class AbstractOauth2LoginService<T>(
         userService.createUserWithTasksIfNotExists(currentAccountId, oAuth2Profile, locale.language)
         val jwtToken = tokenService.createAccessJwtToken(oAuth2Profile.id)
 
-        if (state.mobile) {
+        val cliPort = state.cliPort
+        if (cliPort != null) {
+            // Only to the device itself, the tool changes the code for the token, so the token stays out of the browser history
+            response.sendRedirect("http://127.0.0.1:$cliPort/callback?code=" + tokenService.createLoginCode(oAuth2Profile.id))
+        } else if (state.mobile) {
             response.sendRedirect(serverConfig.authenticationSuccessUrlMobile + jwtToken)
         } else {
             response.addCookie(cookieFactory.cookie(jwtToken))

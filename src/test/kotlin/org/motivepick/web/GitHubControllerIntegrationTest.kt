@@ -33,6 +33,9 @@ import org.springframework.test.context.TestExecutionListeners.MergeMode.MERGE_W
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.client.RestTemplate
 import org.springframework.web.util.UriComponentsBuilder
@@ -190,6 +193,47 @@ class GitHubControllerIntegrationTest {
             .andExpect(status().isFound())
 
         assertThat(userRepository.findByAccountId(TEMPORARY_USER_ACCOUNT_ID), notNullValue())
+    }
+
+    @Test
+    fun `should give a command line tool the token for a code sent to it on the device only`() {
+        configureHttpClient(EXISTING_USER_ACCOUNT_ID)
+        val authorization = mockMvc
+            .perform(get("/oauth2/authorization/github").param("cli", "54321"))
+            .andExpect(status().isFound())
+            .andReturn()
+        val state = UriComponentsBuilder.fromUriString(authorization.response.redirectedUrl!!).build().queryParams.getFirst("state")!!
+
+        val callback = mockMvc
+            .perform(get("/oauth2/authorization/github/callback").param("code", GITHUB_TEMPORARY_CODE).param("state", state))
+            .andExpect(status().isFound())
+            .andExpect(cookie().doesNotExist("Authorization"))
+            .andReturn()
+        val location = UriComponentsBuilder.fromUriString(callback.response.redirectedUrl!!).build()
+        assertThat("${location.scheme}://${location.host}:${location.port}${location.path}", equalTo("http://127.0.0.1:54321/callback"))
+        val code = location.queryParams.getFirst("code")!!
+
+        mockMvc
+            .perform(get("/user").cookie(Cookie("Authorization", "Bearer+$code")))
+            .andExpect(status().isUnauthorized())
+        val token = mockMvc
+            .perform(post("/cli/token").param("code", code))
+            .andExpect(status().isOk())
+            .andReturn().response.contentAsString.let { Regex(""""token":"([^"]+)"""").find(it)!!.groupValues[1] }
+        mockMvc
+            .perform(get("/user").cookie(Cookie("Authorization", "Bearer+$token")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId").value(EXISTING_USER_ACCOUNT_ID.toString()))
+        mockMvc
+            .perform(post("/cli/token").param("code", token))
+            .andExpect(status().isUnauthorized())
+    }
+
+    @Test
+    fun `should not send the login to a port that is not for a command line tool`() {
+        mockMvc
+            .perform(get("/oauth2/authorization/github").param("cli", "80"))
+            .andExpect(status().isBadRequest())
     }
 
     private fun idsInOrder(accountId: String, type: TaskListType): List<Long> = transactionTemplate.execute {
