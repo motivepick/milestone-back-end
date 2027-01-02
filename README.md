@@ -147,6 +147,36 @@ For Local, go to http://localhost:8080/actuator/health.
 
 For Prod, go to https://milestone.yaskovdev.com/api/actuator/health.
 
+## How To See If Anyone Comes
+
+There are no trackers, the numbers of the last week come from the database. The logins are kept since 2 January 2027, so
+the users who have not logged in since then do not count as new or as came back.
+
+1. Let your IP address through the firewall of the database server:
+   ```shell
+   az postgres flexible-server firewall-rule create -g milestone-database-rg -n milestone -r me --start-ip-address "$(curl -s https://api.ipify.org)"
+   ```
+2. Run the query below with the credentials from the settings of the `milestone-back-end` App Service:
+   ```shell
+   docker run --rm -i -e PGPASSWORD="$PASSWORD" postgres psql -h milestone.postgres.database.azure.com -U "$USERNAME" -d milestone < stats.sql
+   ```
+3. Remove the rule: `az postgres flexible-server firewall-rule delete -g milestone-database-rg -n milestone -r me -y`.
+
+```sql
+-- The owner is left out, the week is the last 7 days
+WITH others AS (SELECT ID, TEMPORARY FROM USER_ACCOUNT WHERE ACCOUNT_ID <> '7571738'),
+     first_login AS (SELECT USER_ID, MIN(CREATED) AS CREATED FROM ACCESS_TOKEN GROUP BY USER_ID)
+SELECT
+    (SELECT COUNT(*) FROM others u JOIN first_login l ON l.USER_ID = u.ID
+     WHERE l.CREATED > NOW() - INTERVAL '7 days' AND NOT u.TEMPORARY) AS new_users,
+    (SELECT COUNT(*) FROM others u JOIN first_login l ON l.USER_ID = u.ID
+     WHERE l.CREATED > NOW() - INTERVAL '7 days' AND u.TEMPORARY) AS new_guests,
+    (SELECT COUNT(DISTINCT u.ID) FROM others u JOIN ACCESS_TOKEN t ON t.USER_ID = u.ID
+     WHERE t.LAST_USED > NOW() - INTERVAL '7 days' AND t.LAST_USED > t.CREATED + INTERVAL '1 day') AS came_back,
+    (SELECT COUNT(*) FROM TASK t JOIN others u ON u.ID = t.USER_ID
+     WHERE t.CREATED > NOW() - INTERVAL '7 days') AS tasks_made;
+```
+
 ## How To Measure Performance
 
 See [perf/README.md](perf/README.md).
